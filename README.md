@@ -1,5 +1,7 @@
 # AI Book Translator & Audiobooks
 
+[![tests](https://github.com/rohitdavas/ai-book-translator-audiobooks/actions/workflows/tests.yml/badge.svg)](https://github.com/rohitdavas/ai-book-translator-audiobooks/actions/workflows/tests.yml)
+
 Turn an ebook in almost any language into an English ebook, and an English ebook
 into an audiobook. It all runs on your own computer, with open models: no account,
 no fee per book, and the kit never uploads your books.
@@ -24,10 +26,11 @@ used and extended through one: open the folder in your agent and say what you wa
 
 ## Quick start
 
-On a Mac with Apple silicon, Python 3.10-3.13 and `ffmpeg` (`brew install ffmpeg`),
-download or clone this repository, then in its folder:
+On a Mac with Apple silicon, with Python 3.10-3.13 and `ffmpeg` (`brew install ffmpeg`):
 
 ```bash
+git clone https://github.com/rohitdavas/ai-book-translator-audiobooks.git
+cd ai-book-translator-audiobooks
 ./setup.sh
 python3 translate.py     # a book in another language -> English
 python3 audiobook.py     # an English book -> audiobook
