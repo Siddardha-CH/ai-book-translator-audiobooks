@@ -1,0 +1,345 @@
+"""Quick checks of everything that can go wrong without loading a model:
+
+.venv/bin/python -m kit.tests
+"""
+
+import re
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+from kit import translation as tr, ebook, epub
+from kit.narrate.config import SAMPLE_RATE
+import numpy as np
+from kit.narration import chapters_of
+
+failed = []
+
+
+def ok(name, passed, detail=""):
+    print(("ok    " if passed else "FAIL  ") + name, "" if passed else detail)
+    if not passed:
+        failed.append(name)
+
+
+# splitting
+for n, s in {
+    "thai": "กขคงจฉชซฌญ" * 600,
+    "no punctuation": "word " * 3000,
+    "one word": "x" * 9000,
+    "hindi": "यह एक वाक्य है। " * 300,
+    "japanese": "吾輩は猫である。" * 400,
+}.items():
+    p = tr.split_long(s)
+    ok(
+        "split " + n,
+        max(map(tr.size, p)) <= tr.PASSAGE and "".join("".join(p).split()) == "".join(s.split()),
+        [tr.size(x) for x in p][:5],
+    )
+g = tr.passages("# Title\nText right below.\nMore.\n\n## Sub\n\nOther\n\n***\n\n")
+ok("heading with text below", g[0] == ["# Title"] and g[1] == ["Text right below.\nMore."], g)
+ok("empty book", tr.passages("  \n\n") == [])
+
+
+# a model that misbehaves
+class M(tr.Model):
+    def __init__(s, script):
+        s.script = list(script)
+        s.failures = 0
+        s.restarts = 0
+        s.name = "1.8b"
+        s.process = type("P", (), {"poll": lambda _: None})()
+
+    def __enter__(s):
+        s.restarts += 1
+        return s
+
+    def __exit__(s, *a):
+        pass
+
+    def _ask(s, p, seed, limit):
+        r = s.script.pop(0) if s.script else "fine"
+        if isinstance(r, BaseException):
+            raise r
+        return r
+
+
+import urllib.error
+
+tr.time.sleep = lambda *_: None
+m = M([ConnectionResetError("gone"), ("Hello.", True)])
+ok("server dies once", tr.translate(m, ["Cześć."], {}) == ("Hello.", "") and m.restarts == 1)
+h = lambda: urllib.error.HTTPError("u", 400, "too long", {}, None)
+m = M([h(), h()])
+r = tr.translate(m, ["Cześć."], {})
+ok("passage refused keeps original", r[0] == "Cześć." and "left as it is" in r[1], r)
+m = M([h()] * 20)
+try:
+    for _ in range(5):
+        tr.translate(m, ["Cześć."], {})
+    ok("gives up when all fails", False)
+except tr.TranslateError as e:
+    ok("gives up when all fails", "run the same command again" in str(e))
+m = M([("# Hello there", True)])
+ok("reply posing as heading", tr.translate(m, ["Cześć."], {})[0] == "Hello there")
+m = M([("a", True)] * 20 + [("x", False)] * 2)
+r = tr.translate(m, ["A", "B"], {})
+ok("merged paragraphs redone one by one", r[0] == "a\n\na", r)
+# damaged progress file
+with tempfile.TemporaryDirectory() as d:
+    tr.HOME = Path(d)
+    (Path(d) / "done").mkdir()
+
+    class R(M):
+        def __init__(s, name):
+            super().__init__([])
+            s.asked = 0
+            R.last = s
+
+        def _ask(s, p, seed, limit):
+            s.asked += 1
+            return ("T:" + p[-3:], True)
+
+    tr.Model = R
+    jobs = [([f"passage number {i:03}"], "") for i in range(10)]
+    a = tr.translate_all(jobs, {}, "English", "1.8b")
+    f = Path(d) / "done" / "1.8b.jsonl"
+    raw = f.read_bytes()
+    lines = raw.splitlines()
+    f.write_bytes(b"\n".join(lines[:5]) + b"\n" + lines[5][:20] + b"\xff\xc4")  # cut mid-letter
+    b = tr.translate_all(jobs, {}, "English", "1.8b")
+    ok("cut-off last line: only the rest redone", R.last.asked == 6 and a == b, R.last.asked)
+    f.write_bytes(f.read_bytes() + b"\0" * 500 + b"\n5\n[1]\nnull\n[1,2,3,4]\n")
+    R.last.asked = 0
+    c = tr.translate_all(jobs, {}, "English", "1.8b")
+    ok("junk in progress file", c == a and R.last.asked == 0)
+# part files
+from kit.narrate.audio import write_wav, is_whole
+
+with tempfile.TemporaryDirectory() as d:
+    p = Path(d) / "a.wav"
+    write_wav(p, np.zeros(1000, dtype=np.float32))
+    raw = p.read_bytes()
+    t = [is_whole(p)]
+    for bad in (raw[:-7], raw[:20], b"", b"\0" * len(raw)):
+        p.write_bytes(bad)
+        t.append(is_whole(p))
+    p.unlink()
+    t.append(is_whole(p))
+    ok("damaged part files are noticed", t == [True] + [False] * 5, t)
+    write_wav(p, np.zeros(0, dtype=np.float32))
+    ok("silent part", is_whole(p))
+# engine that chokes on one word
+from kit.narrate.pipeline import _speak, Narrator
+from kit.narrate import Settings
+
+
+class E:
+    sample_rate = SAMPLE_RATE
+
+    def synthesise(s, text, **k):
+        if "zork" in text:
+            raise ValueError("no")
+        return np.ones(len(text) * 10, dtype=np.float32) * 0.1
+
+    def count_tokens(s, t, **k):
+        return len(t)
+
+    def voices(s):
+        return ["af_heart"]
+
+
+lost = []
+a = _speak("one two three four zork five six seven", E(), Settings(), lost)
+ok("one bad word does not stop the book", len(lost) == 1 and a.size > 150, (lost, a.size))
+with tempfile.TemporaryDirectory() as d:
+    n = Narrator(Settings(workers=1, work_dir=Path(d) / "w", output_format="wav"), engine=E())
+    text = "\n\n".join(f"# C{i}\n\n" + "Some words here to read. " * 200 for i in range(3))
+    seen = []
+    r = n.render_text(text, Path(d) / "o.wav", progress=lambda p: seen.append((p.cached, round(p.share, 2))))
+    ok("chapters and parts", len(r.chapters) == 3 and len(seen) == 6 and seen[-1][1] == 1, seen)
+    r1 = r.duration
+    ps = list(r.parts)
+    ps[1].write_bytes(ps[1].read_bytes()[:-9])
+    ps[2].unlink()
+    seen.clear()
+    n.render_text(text, Path(d) / "o.wav", progress=lambda p: seen.append(p.cached))
+    ok("damaged and missing parts redone", seen.count(False) <= 2 and n is not None, seen)
+    ok(
+        "no debris",
+        not [f for f in Path(d).rglob("*") if f.suffix in (".tmp", ".part") or ".part." in f.name],
+    )
+    import kit.narrate.pipeline as pl
+
+    real = pl.shutil.disk_usage
+    pl.shutil.disk_usage = lambda _: type("U", (), {"free": 1000})()
+    try:
+        n.render_text(text, Path(d) / "o.wav")
+        ok("full disk noticed first", False)
+    except Exception as e:
+        ok("full disk noticed first", "disk space" in str(e), e)
+    pl.shutil.disk_usage = real
+
+# odd books: (chapters expected, or None for a refusal)
+_folder = tempfile.TemporaryDirectory()
+D = Path(_folder.name)
+C = '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="%s"/></rootfiles></container>'
+
+
+def mk(name, files, man, spine, toc=None, opf="OEBPS/x.opf", meta="<dc:title>T</dc:title>"):
+    with zipfile.ZipFile(D / name, "w") as z:
+        z.writestr("META-INF/container.xml", C % opf)
+        items = "".join(
+            f'<item id="{i}" href="{h}" media-type="application/xhtml+xml" {p}/>' for i, h, p in man
+        )
+        refs = "".join(f'<itemref idref="{s}"/>' for s in spine)
+        z.writestr(
+            opf,
+            f'<package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">{meta}</metadata><manifest>{items}</manifest><spine>{refs}</spine></package>',
+        )
+        for n, c in files.items():
+            z.writestr(n, c)
+
+
+P = lambda b: (
+    f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>{b}</body></html>'
+)
+words = "<p>" + "The cat and the dog went out of the house. " * 12 + "</p>"
+mk(
+    "no-toc.epub",
+    {"OEBPS/a.xhtml": P("<h1>One</h1>" + words), "OEBPS/b.xhtml": P("<h1>Two</h1>" + words)},
+    [("a", "a.xhtml", ""), ("b", "b.xhtml", "")],
+    ["a", "b"],
+)
+mk(
+    "no-toc-h2.epub",
+    {"OEBPS/a.xhtml": P("<h1>Book</h1><h2>One</h2>" + words + "<h2>Two</h2>" + words)},
+    [("a", "a.xhtml", "")],
+    ["a"],
+)
+mk("no-headings.epub", {"OEBPS/a.xhtml": P(words * 3)}, [("a", "a.xhtml", "")], ["a"])
+mk(
+    "missing-file.epub",
+    {"OEBPS/a.xhtml": P("<h1>One</h1>" + words)},
+    [("a", "a.xhtml", ""), ("b", "gone.xhtml", "")],
+    ["a", "b", "zz"],
+)
+mk(
+    "spaces.epub",
+    {"OEBPS/ch 1é.xhtml": P("<h1>One</h1>" + words)},
+    [("a", "ch%201%C3%A9.xhtml", "")],
+    ["a"],
+    meta="",
+)
+mk(
+    "broken-html.epub",
+    {
+        "OEBPS/a.xhtml": "<html><body><h1>One</h1><p>The & cat <b>and the dog<p>went &nbsp; out</i> of the house"
+    },
+    [("a", "a.xhtml", "")],
+    ["a"],
+)
+mk("pictures-only.epub", {"OEBPS/a.xhtml": P('<img src="a.png"/>')}, [("a", "a.xhtml", "")], ["a"])
+mk(
+    "toc-missing-anchor.epub",
+    {
+        "OEBPS/a.xhtml": P("<h2>One</h2>" + words),
+        "OEBPS/nav.xhtml": '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="a.xhtml#nope">One</a></li><li><a href="nowhere.xhtml">Two</a></li></ol></nav></body></html>',
+    },
+    [("a", "a.xhtml", ""), ("n", "nav.xhtml", 'properties="nav"')],
+    ["a"],
+)
+with zipfile.ZipFile(D / "not-epub.epub", "w") as z:
+    z.writestr("a.txt", "hi")
+w = "The cat and the dog went out of the house with that old man. " * 15
+T = {
+    "plain.txt": w,
+    "crlf.txt": ("Chapter 1\r\n\r\n" + w + "\r\n\r\nChapter 2\r\n\r\n" + w),
+    "utf16.txt": ("Chapter 1\n\n" + w).encode("utf-16"),
+    "bom.txt": b"\xef\xbb\xbf" + w.encode(),
+    "nul.txt": w + "\0\x07\x1b[31m" + w,
+    "blank.txt": " \n\n \n",
+    "UPPER.TXT": w,
+    "numbers.txt": "1. eggs\n\n2. milk\n\n3. bread\n\n" + w,
+    "emoji.md": "# 🎉\n\n" + w + " 😀 e\u0301 \u200b\u00ad\ufeff x",
+    "empty-ch.md": "# A\n\n# B\n\n# C\n\n" + w,
+    "html-in.md": "# A <b>x</b>\n\n<script>alert(1)</script>\n\n" + w + " 1 < 2 & 3 > 2",
+    "long.md": "# " + "Very long title " * 40 + "\n\n" + w,
+    "same.md": "# A\n\n" + w + "\n\n# A\n\n" + w,
+    "h3.html": "<h3>One</h3><p>" + w + "</p><h3>Two</h3><p>" + w,
+    "empty.html": "",
+    "br.html": "<p>" + (w[:400] + "<br><br>") * 4 + "</p>",
+}
+for n, c in T.items():
+    (D / n).write_bytes(c if isinstance(c, bytes) else c.encode())
+
+EXPECTED = {
+    "no-toc.epub": 2,
+    "no-toc-h2.epub": 3,
+    "no-headings.epub": 1,
+    "missing-file.epub": 1,
+    "spaces.epub": 1,
+    "broken-html.epub": 1,
+    "pictures-only.epub": 0,
+    "toc-missing-anchor.epub": 1,
+    "not-epub.epub": None,
+    "plain.txt": 1,
+    "crlf.txt": 2,
+    "utf16.txt": 1,
+    "bom.txt": 1,
+    "nul.txt": 1,
+    "blank.txt": 0,
+    "UPPER.TXT": 1,
+    "numbers.txt": 1,
+    "emoji.md": 1,
+    "empty-ch.md": 3,
+    "html-in.md": 1,
+    "long.md": 1,
+    "same.md": 2,
+    "h3.html": 2,
+    "empty.html": 0,
+    "br.html": 1,
+}
+for name, chapters in EXPECTED.items():
+    try:
+        book = ebook.load(D / name)
+        document, _ = chapters_of(book, "x")
+        found = len(document.chapters)
+        if tr.passages(book.markdown):
+            epub.write(D / "out.epub", book.markdown, "x", None, "en")
+            again = ebook.load(D / "out.epub").markdown
+            if len("".join(again.split())) < 0.95 * len("".join(book.markdown.split())):
+                found = "text lost in the EPUB"
+        if re.search("[\x00-\x08\x1b]", book.markdown):
+            found = "control characters"
+    except ebook.EbookError:
+        found = None
+    ok(f"odd book: {name}", found == chapters, found)
+
+# old encodings
+SAMPLES = {
+    "fr cp1252": "Longtemps, je me suis couché de bonne heure. Parfois, à peine ma bougie éteinte, mes yeux se fermaient si vite que je n’avais pas le temps de me dire : « Je m’endors. » Et, une demi-heure après, la pensée qu’il était temps de chercher le sommeil m’éveillait.",
+    "de cp1252": "Als Gregor Samsa eines Morgens aus unruhigen Träumen erwachte, fand er sich in seinem Bett zu einem ungeheueren Ungeziefer verwandelt. Er lag auf seinem panzerartig harten Rücken und sah, wenn er den Kopf ein wenig hob, seinen gewölbten, braunen Bauch.",
+    "es cp1252": "En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor. Una olla de algo más vaca que carnero, salpicón las más noches; ¿qué más? Añadía señas.",
+    "pt cp1252": "Uma noite destas, vindo da cidade para o Engenho Novo, encontrei no trem da Central um rapaz aqui do bairro, que eu conheço de vista e de chapéu. Cumprimentou-me, sentou-se ao pé de mim, falou da lua e dos ministros, e acabou recitando-me versos. Então não são ações.",
+    "it cp1252": "Quel ramo del lago di Como, che volge a mezzogiorno, tra due catene non interrotte di monti, tutto a seni e a golfi, vien, quasi a un tratto, a ristringersi. Così è, perché la città già più non può.",
+    "sv cp1252": "Det var en gång en liten flicka som bodde i skogen. Hon tyckte mycket om att gå på promenad när solen sken över de gröna ängarna, och hennes mormor väntade på henne där.",
+    "da cp1252": "Der var engang en prins; han ville have sig en prinsesse, men det skulle være en rigtig prinsesse. Så rejste han hele verden rundt for at finde sådan en, men alle vegne var der noget i vejen; en grå løve på øen.",
+    "pl cp1250": "W początkach roku 1878, kiedy świat polityczny zajmował się pokojem san-stefańskim, wyborem nowego papieża albo szansami europejskiej wojny, warszawscy kupcy tudzież inteligencja pewnej okolicy.",
+    "cs cp1250": "Byl pozdní večer, první máj, večerní máj, byl lásky čas. Hrdliččin zval ku lásce hlas, kde borový zaváněl háj. O lásce šeptal tichý mech; květoucí strom lhal lásky žel, svou lásku slavík růži pěl.",
+    "hu cp1250": "Volt egyszer egy szegény ember, annak volt három fia. Egyszer azt mondta nekik, hogy menjenek el világgá, és keressék meg a szerencséjüket, mert ő már öreg. Az erdőben tűz égett.",
+    "ro cp1250": "A fost odată ca niciodată un împărat mare şi o împărăteasă, amîndoi tineri şi frumoşi, şi voind să aibă copii, a făcut de mai multe ori tot ce trebuia să facă pentru aceasta.",
+    "tr cp1254": "Bir varmış bir yokmuş, evvel zaman içinde, kalbur saman içinde, develer tellal iken, pireler berber iken, ben annemin beşiğini tıngır mıngır sallar iken güzel bir ülkede yaşayan padişahın üç oğlu varmış.",
+    "ru cp1251": "Все счастливые семьи похожи друг на друга, каждая несчастливая семья несчастлива по-своему. Все смешалось в доме Облонских.",
+    "ru koi8-r": "Все счастливые семьи похожи друг на друга, каждая несчастливая семья несчастлива по-своему. Все смешалось в доме Облонских.",
+    "el cp1253": "Μια φορά κι έναν καιρό ήταν ένας βασιλιάς που είχε τρεις κόρες, και η μικρότερη ήταν η πιο όμορφη από όλες, όπως έλεγαν όλοι στο χωριό.",
+    "ja cp932": "吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。",
+    "zh gb18030": "话说天下大势，分久必合，合久必分。周末七国分争，并入于秦。及秦灭之后，楚、汉分争，又并入于汉。",
+    "zh big5": "話說天下大勢，分久必合，合久必分。周末七國分爭，併入於秦。及秦滅之後，楚、漢分爭，又併入於漢。",
+    "ko cp949": "옛날 옛적에 어느 마을에 가난한 나무꾼이 살고 있었습니다. 나무꾼은 매일 산에 올라가 나무를 하였습니다.",
+}
+for name, text in SAMPLES.items():
+    ok(f"old encoding: {name}", ebook._decode((text * 6).encode(name.split()[1])) == text * 6)
+
+print(f"\n{len(failed)} failed" if failed else "\nall passed")
+sys.exit(bool(failed))

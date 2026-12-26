@@ -1,0 +1,245 @@
+# Audiobook kit
+
+Turn an ebook in almost any language into an English ebook, and an English ebook
+into an audiobook. It all runs on your own computer, with open models: no account,
+no fee per book, and your books are never uploaded.
+
+| | Goes in | Comes out |
+| --- | --- | --- |
+| `translate.py` | an ebook in any of 102 languages | the same book in English, as an EPUB |
+| `audiobook.py` | an ebook in English | an audiobook (`.m4b`) with chapters and cover |
+
+![The page for choosing a book and its details](docs/page.jpg)
+
+**Contents:** [Quick start](#quick-start) · [Is it for you?](#is-it-for-you) ·
+[Setup](#setup) · [Translating](#translating) · [Making an audiobook](#making-an-audiobook) ·
+[What to expect](#what-to-expect) · [How it works](#how-it-works) ·
+[Sources and further reading](#sources-and-further-reading) ·
+[Contributing](#contributing) · [Licence](#licence)
+
+## Quick start
+
+On a Mac with Apple silicon, Python 3.10-3.13 and `ffmpeg` (`brew install ffmpeg`),
+download or clone this repository, then in its folder:
+
+```bash
+./setup.sh
+python3 translate.py     # a book in another language -> English
+python3 audiobook.py     # an English book -> audiobook
+```
+
+Each script opens a page in your browser: choose the book, fill in its details, try a
+sample, press the button. The result lands in `books/`. On [Linux](#linux) and
+[Windows](#windows) the setup differs a little.
+
+The same without the page:
+
+```bash
+python3 translate.py book.epub       # -> book-en.epub
+python3 audiobook.py book-en.epub    # -> book-en.m4b
+```
+
+## Is it for you?
+
+**It does well**
+
+- Novels and other plain prose, in EPUB, Kindle, Word, HTML, text and more.
+- Long jobs. Stop it, or lose power, and it carries on from where it was.
+- Privacy. The internet is used only to download the programs and models.
+- Modest computers. It was built on a laptop with 8 GB of memory.
+
+**It does less well**
+
+- The translation is a machine's. It is good for reading a book you otherwise could
+  not; it is not a literary translation. Heavier models read better.
+- The narrator is one steady voice. It does not act out characters.
+- PDFs with columns, tables or footnotes often come out muddled. Prefer an EPUB.
+- Pictures and footnotes are left out of translations.
+- Books with DRM (most Kindle and many shop purchases) and scanned pages cannot be read.
+- Audiobooks are in English only.
+
+**How far it has been tested.** On an Apple-silicon Mac, with short books: 13 file
+formats, killed and resumed at every stage. **Not yet tested:** the Windows setup and
+the Linux setup on real machines, the 30B model, and a full-length novel from start to
+finish. Reports of any of these, good or bad, are very welcome.
+
+## Setup
+
+Everything goes into this folder (`.venv/` and `.cache/`). To uninstall, delete it.
+
+### Mac
+
+`./setup.sh`, as above. It downloads about 350 MB. The first translation downloads its
+model too (1.9 GB). Translation needs Apple silicon.
+
+### Linux
+
+You need 64-bit (Intel/AMD) Ubuntu 24.04 or newer, or another system with glibc 2.38+.
+
+```bash
+./setup.sh
+```
+
+It never uses sudo. It fetches Python, ffmpeg, the voice model, llama.cpp and the
+heaviest translation model your NVIDIA card can hold, and warns if it cannot use the
+card. Allow about 25 GB of disk for a 24 GB card. Without a card it still works, slowly.
+
+To set up a Linux machine from another computer over SSH, run this instead. It copies
+this folder there first, including your books and voice samples:
+
+```bash
+./to_linux.sh user@machine
+```
+
+If the connection drops later, a book started from the page keeps going.
+
+### Windows
+
+Double-click `setup.bat`. It needs nothing installed beforehand except the NVIDIA
+driver, if you have such a card, and downloads up to 21 GB. Then, wherever this page
+says `python3`, write `.venv\Scripts\python`.
+
+### Which translation model
+
+| Model | Download | Chosen for |
+| --- | --- | --- |
+| `1.8b` | 1.9 GB | Macs, and computers without an NVIDIA card |
+| `7b` | 4.2 GB | NVIDIA cards with 8 GB |
+| `7b-q8` | 8.7 GB | NVIDIA cards with 12 GB |
+| `30b` | 19.5 GB | NVIDIA cards with 24 GB |
+
+Choose for yourself with `--model`, on `setup.sh` (Linux), `setup.bat` or `translate.py`.
+
+## Translating
+
+Formats: `.epub` `.mobi` `.azw3` `.docx` `.odt` `.rtf` `.fb2` `.html` `.txt` `.md` `.pdf`.
+The book's language is detected; `python3 translate.py --languages` lists all 102.
+
+- `--sample` translates the first page or so, to `book-en-sample.md`.
+- `--to German` translates into another language than English.
+- `--title "The Doll"`: worth giving, as titles are often translated badly.
+- `--names names.json` keeps names as you want them: `{"Józio": "Jozio"}`
+- `-o book.docx` or `-o book.md` for Word or Markdown. To correct the text by hand, use
+  `.md`, then narrate that file.
+
+Passages that look doubtful are listed at the end. One that cannot be translated stays
+in its own language, so nothing goes missing.
+
+## Making an audiobook
+
+- `--sample` reads about a minute, to judge the voice.
+- `--voice bm_george`, or a blend: `--voice "af_heart:0.7,bf_emma:0.3"`. The first
+  letters are accent and gender: `af` American female, `bm` British male. To hear all
+  54, run `.venv/bin/python -m kit.voices` and open `voices/index.html`.
+- `--speed 1.1`
+- `--list` shows the chapters; `--chapters 2-5` reads only those.
+- `--preview` prints exactly what will be spoken.
+- `--lexicon names.json` fixes mispronounced names: `{"Hermione": "her-my-oh-nee"}`
+- `--keep-all` also reads the contents page, copyright, index and notes, which are
+  otherwise skipped (and named on screen).
+- `--markdown book.md` writes the text out. Fix it by hand, then narrate `book.md`.
+- `-o book.mp3` gives an MP3 instead (also `.flac`, `.wav`).
+
+## What to expect
+
+- **Speed.** Narrating on an 8 GB Apple-silicon MacBook ran about 3.3 times faster than
+  listening, so a 10-hour book should take roughly 3 hours. The last step, evening out
+  the volume, prints nothing: about 5 minutes for 4 hours of audio.
+- **Interruptions.** Run the same command again, or press "Carry on" on the page. A
+  translation loses at most the passage it was on, an audiobook about three minutes of
+  sound per worker. Changing the voice or speed starts the narration again.
+- **Memory.** Allow about 1 GB for each narration worker; `--workers 1` if the computer
+  struggles.
+- **One book at a time.** A second one is refused until the first is done.
+- **Sleep.** The computer is kept awake, but closing a laptop's lid still pauses it.
+
+## How it works
+
+```
+any ebook ─► text with chapters ─► passages ─► Hy-MT3, run by llama.cpp ─► English EPUB
+English ebook ─► text with chapters ─► speakable text ─► Kokoro ─► ffmpeg ─► .m4b
+```
+
+1. **Reading** (`kit/ebook.py`): every format becomes plain text with one heading per
+   chapter, using the book's own table of contents where there is one.
+2. **Translating** (`kit/translation.py`): passages of a paragraph or more, each sent
+   with the text before it for context. Replies are checked for being cut off, empty or
+   still in the original language, and tried again.
+3. **Speaking** (`kit/narrate/`): "£3.50", "Chapter IV" and "Dr." are written out as
+   they are said, then Kokoro reads them in parts of about three minutes.
+4. **Joining**: ffmpeg evens out the volume and adds chapters, title and cover.
+
+```
+translate.py    ebook -> translated ebook
+audiobook.py    English ebook -> audiobook
+setup.sh        setup for Mac and Linux
+setup.bat       setup for Windows
+to_linux.sh     copy the project to a Linux machine and set it up there
+books/          your books, and what is made from them (never committed)
+kit/            how it works inside; nothing here needs running by hand
+```
+
+## Sources and further reading
+
+**The models**
+
+- **Hy-MT3**, Tencent's translation model:
+  [paper](https://arxiv.org/abs/2611.27673) ·
+  [project](https://github.com/Tencent-Hunyuan/Hy-MT3) · downloads:
+  [1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF),
+  [7B](https://huggingface.co/tencent/Hy-MT3-7B-GGUF),
+  [30B](https://huggingface.co/tencent/Hy-MT3-30B-A3B-GGUF), and a
+  [smaller 7B](https://huggingface.co/Xylolabs/Hy-MT3-7B-GGUF) made by Xylolabs
+- **Kokoro-82M**, the voice, by hexgrad:
+  [model card](https://huggingface.co/hexgrad/Kokoro-82M) ·
+  [the voices, graded](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) ·
+  [code](https://github.com/hexgrad/kokoro)
+- **StyleTTS 2**, the research Kokoro builds on:
+  [paper](https://arxiv.org/abs/2306.07691) ·
+  [code](https://github.com/yl4579/StyleTTS2)
+
+**The programs that do the work**
+
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) runs the translation model
+- [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) and
+  [ONNX Runtime](https://onnxruntime.ai) run the voice
+- [espeak-ng](https://github.com/espeak-ng/espeak-ng) works out pronunciation
+- [ffmpeg](https://ffmpeg.org) makes the audio files
+- [pandoc](https://pandoc.org), [mobi](https://github.com/iscc/mobi) and
+  [pypdf](https://github.com/py-pdf/pypdf) read the ebooks
+
+[THIRD_PARTY.md](THIRD_PARTY.md) has the full list with licences.
+
+**Similar projects**, if this one does not suit you
+
+- [ebook2audiobook](https://github.com/DrewThomasson/ebook2audiobook): many voice engines and languages, voice cloning
+- [audiblez](https://github.com/santinic/audiblez): ebooks to audiobooks
+- [abogen](https://github.com/denizsafak/abogen): audiobooks with matching captions
+- [epub2tts](https://github.com/aedocw/epub2tts): EPUB or text to audiobook
+
+**Books you may freely use** (check the rules of your own country)
+
+- [Project Gutenberg](https://www.gutenberg.org): many languages
+- [Standard Ebooks](https://standardebooks.org): carefully made English EPUBs
+- [Wolne Lektury](https://wolnelektury.pl): Polish
+- [Aozora Bunko](https://www.aozora.gr.jp): Japanese
+- [LibriVox](https://librivox.org): audiobooks read by people, if you would rather have that
+
+## Contributing
+
+Bug reports, test results from other machines and code are welcome:
+see [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the
+[code of conduct](CODE_OF_CONDUCT.md), and report security problems as
+[SECURITY.md](SECURITY.md) describes.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). Parts it installs have their own:
+espeak-ng, phonemizer and the Kindle reader `mobi` are GPL-3.0, so if you pass on this
+kit together with them, for example as a packaged app, the GPL's terms apply to that
+package. The models are Apache-2.0. Details are in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+**Respect the books.** Owning an ebook does not by itself give you the right to publish
+a translation or an audiobook of it. Use books in the public domain, books whose licence
+allows it, or keep the result to yourself as far as your law permits. If you share an
+audiobook, say that the voice is synthetic.

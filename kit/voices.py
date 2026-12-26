@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Hear every Kokoro voice read the same English passage, then pick one.
+
+    .venv/bin/python -m kit.voices                              # all voices -> voices/index.html
+    .venv/bin/python -m kit.voices "af_heart:0.6,bm_george:0.4" # add a blend of your own
+
+Samples already in voices/ are kept; delete that folder to make them again.
+Use the voice you like with:  audiobook.py BOOK --voice NAME
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import html
+import sys
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+from .narration import DEFAULT_VOICE, english_for
+from .narrate import NarrateError, Settings
+from .narrate.audio import encode, probe_duration, write_wav
+from .narrate.config import SAMPLE_RATE, parse_voice_blend
+from .narrate.engine import available_voices, get_engine
+from .narrate.models import ensure_models
+
+FOLDER = Path(__file__).resolve().parent.parent / "voices"
+TEXT = ("The rain had stopped by the time she reached the old house. For a moment, nobody spoke. "
+        "\"You came back,\" he said quietly. \"After all these years, why now?\" "
+        "She smiled, set down her suitcase, and looked past him into the hall.")
+
+ACCENTS = {"a": "American", "b": "British", "h": "Hindi", "e": "Spanish", "f": "French",
+           "i": "Italian", "p": "Portuguese", "j": "Japanese", "z": "Mandarin"}
+
+# Kokoro's own overall grades: huggingface.co/hexgrad/Kokoro-82M, VOICES.md.
+# They rate the training data, in the voice's own language.
+GRADES = {voice: grade for grade, names in {
+    "A": "af_heart", "A-": "af_bella", "B-": "af_nicole bf_emma ff_siwis",
+    "C+": "af_aoede af_kore af_sarah am_fenrir am_michael am_puck jf_alpha",
+    "C": "af_alloy af_nova bf_isabella bm_fable bm_george jf_gongitsune jf_tebukuro "
+         "hf_alpha hf_beta hm_omega hm_psi if_sara im_nicola",
+    "C-": "af_sky jf_nezumi jm_kumo", "D+": "bm_lewis",
+    "D": "af_jessica af_river am_echo am_eric am_liam am_onyx bf_alice bf_lily bm_daniel "
+         "zf_xiaobei zf_xiaoni zf_xiaoxiao zf_xiaoyi zm_yunjian zm_yunxi zm_yunxia zm_yunyang",
+    "D-": "am_santa", "F+": "am_adam"}.items() for voice in names.split()}
+
+
+def sample_path(voice: str) -> Path:
+    return FOLDER / (voice.replace(":", "-").replace(",", "_") + ".mp3")
+
+
+def render(voice: str) -> str:
+    settings = Settings(voice=voice, language=english_for(voice))
+    audio = get_engine(settings, download=False).synthesise(
+        TEXT, voice=voice, speed=1.0, language=settings.language)
+    output = sample_path(voice)
+    with tempfile.TemporaryDirectory(dir=FOLDER) as tmp:
+        wav, mp3 = Path(tmp) / "voice.wav", Path(tmp) / "voice.mp3"
+        write_wav(wav, audio, SAMPLE_RATE)
+        encode(wav, mp3, loudness=settings.loudness, title=voice, artist="Kokoro-82M")
+        mp3.replace(output)  # Whole files only, so a stopped run resumes cleanly.
+    return voice
+
+
+def describe(voice: str) -> tuple[str, str, str]:
+    """Accent, gender, grade."""
+    if "," in voice:
+        return "Blend", "", ""
+    gender = {"f": "Female", "m": "Male"}.get(voice[1:2], "")
+    return ACCENTS.get(voice[:1], "Other"), gender, GRADES.get(voice, "")
+
+
+def order(voice: str) -> tuple:
+    """Blends last and in the order added, so a voice's number never changes."""
+    if "," in voice:
+        return 99, "", ""
+    return [*ACCENTS.values(), "Other"].index(describe(voice)[0]), voice[1:2], voice
+
+
+def page(voices: list[str]) -> str:
+    rows, group = [], None
+    for number, voice in enumerate(voices, 1):
+        accent, gender, grade = describe(voice)
+        if accent != group:
+            group = accent
+            rows.append(f'<h2 data-group="{accent}">{accent}{"s" if accent == "Blend" else ""}</h2>')
+        sound = base64.b64encode(sample_path(voice).read_bytes()).decode()
+        notes = " · ".join(filter(None, [gender, f"grade {grade}" if grade else "",
+                                         "current default" if voice == DEFAULT_VOICE else ""]))
+        name = html.escape(voice, quote=True)
+        rows.append(
+            f'<div class="voice" data-group="{accent}" data-gender="{gender}">'
+            f'<span class="number">{number}</span><div class="name"><b>{name}</b><small>{notes}</small></div>'
+            f'<audio controls preload="none" aria-label="{name}" src="data:audio/mpeg;base64,{sound}"></audio>'
+            f'<button data-voice="{name}">Copy name</button></div>')
+    accents = "".join(f"<option>{a}</option>" for a in dict.fromkeys(describe(v)[0] for v in voices))
+    return PAGE.replace("@ACCENTS@", accents).replace("@TEXT@", html.escape(TEXT)).replace(
+        "@ROWS@", "\n".join(rows))
+
+
+PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kokoro voices</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 820px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { margin: 0 0 8px; font-size: 26px; }
+h2 { margin: 32px 0 4px; font-size: 18px; }
+small, .number { color: GrayText; }
+.filters { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0; }
+select, button { font: inherit; padding: 6px 10px; }
+.voice { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #8884; }
+.number { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.name small { display: block; }
+audio { width: 270px; height: 36px; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) { .voice { flex-wrap: wrap; } audio { order: 1; width: 100%; } }
+</style></head><body>
+<h1>Kokoro voices</h1>
+<p>Every voice reads the same English passage. Tell Claude the name or number you want for a book,
+or use <code>--voice NAME</code>.</p>
+<p><small>“@TEXT@”</small></p>
+<p><small>Grades are Kokoro’s own, A best. They rate each voice’s training data in its own language,
+so trust your ear for the non-English voices.</small></p>
+<div class="filters">
+<label>Accent <select id="accent"><option value="">All</option>@ACCENTS@</select></label>
+<label>Gender <select id="gender"><option value="">All</option><option>Female</option><option>Male</option></select></label>
+</div>
+@ROWS@
+<script>
+const accent = document.getElementById('accent'), gender = document.getElementById('gender');
+const voices = [...document.querySelectorAll('.voice')];
+function filter() {
+  for (const v of voices) v.hidden = (accent.value && v.dataset.group !== accent.value) ||
+                                     (gender.value && v.dataset.gender !== gender.value);
+  for (const h of document.querySelectorAll('h2'))
+    h.hidden = !voices.some(v => !v.hidden && v.dataset.group === h.dataset.group);
+}
+accent.onchange = gender.onchange = filter;
+document.addEventListener('play', e => {
+  for (const a of document.querySelectorAll('audio')) if (a !== e.target) a.pause();
+}, true);
+document.addEventListener('click', async e => {
+  const name = e.target.dataset?.voice;
+  if (!name) return;
+  try { await navigator.clipboard.writeText(name); e.target.textContent = 'Copied'; }
+  catch { prompt('Voice name', name); }
+  setTimeout(() => e.target.textContent = 'Copy name', 1500);
+});
+</script></body></html>
+"""
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("blend", nargs="*", help='extra voices, e.g. "af_heart:0.6,bm_george:0.4"')
+    parser.add_argument("--workers", type=int, default=Settings().resolved_workers(),
+                        help="about 1 GB of memory each")
+    args = parser.parse_args()
+
+    ensure_models("fp32")
+    single = available_voices()
+    for blend in args.blend:
+        unknown = [name for name, _ in parse_voice_blend(blend) if name not in single]
+        if unknown:
+            parser.error(f"unknown voice {', '.join(unknown)}")
+    FOLDER.mkdir(exist_ok=True)
+    kept = FOLDER / "blends.txt"  # So blends stay on the page the next time it is made.
+    blends = kept.read_text(encoding="utf-8").splitlines() if kept.exists() else ["af_heart:0.7,hf_alpha:0.3"]
+    blends = list(dict.fromkeys(blends + [b for b in args.blend if b not in single]))
+    kept.write_text("\n".join(blends) + "\n", encoding="utf-8")
+
+    voices = sorted([*single, *blends], key=order)
+    missing = [v for v in voices if not sample_path(v).exists()]
+    if missing:
+        with ProcessPoolExecutor(max(1, args.workers)) as pool:
+            for done, voice in enumerate(pool.map(render, missing), 1):
+                print(f"  [{done:>2}/{len(missing)}] {voice}", flush=True)
+
+    index = FOLDER / "index.html"
+    index.write_text(page(voices), encoding="utf-8")
+    print()
+    for number, voice in enumerate(voices, 1):
+        print(f"{number:>3}  {voice:<28} {' '.join(describe(voice)):<22} "
+              f"{probe_duration(sample_path(voice)):5.1f}s")
+    print(f"\n{len(voices)} voices: open {index}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (NarrateError, ValueError, OSError) as exc:
+        sys.exit(f"error: {exc}")
+    except KeyboardInterrupt:
+        sys.exit("\nstopped; run the same command again to continue")

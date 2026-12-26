@@ -1,0 +1,31 @@
+.DS_Store
+.venv/
+.cache/
+__pycache__/
+*.pyc
+
+# Books: often copyrighted, never commit
+*.epub
+*.pdf
+*.mobi
+*.azw3
+*.docx
+*.odt
+*.rtf
+*.fb2
+/books/
+
+# Made by voices.py
+/voices/
+
+# Private
+.env*
+.claude/settings.local.json
+CLAUDE.local.md
+
+
+# Audio output
+*.m4b
+*.mp3
+*.flac
+*.wav

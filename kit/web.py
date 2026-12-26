@@ -1,0 +1,467 @@
+"""The page behind both main scripts: choose a book, fill in its details, press a button.
+
+A small web server for this computer only. The page runs the same two commands
+a terminal would, one at a time, and shows how far they are.
+"""
+
+from __future__ import annotations
+
+import atexit
+import json
+import mimetypes
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+import webbrowser
+from functools import lru_cache
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+import numpy as np
+
+from . import ebook
+from .languages import LANGUAGES, find, is_english
+from .narrate import model_paths
+from .narration import DEFAULT_VOICE, WORDS_PER_MINUTE, chapters_of
+from .start import BOOKS, ROOT, stop_cleanly
+from .translation import best_model
+from .voices import FOLDER as VOICES
+from .voices import describe, order, sample_path
+
+PORT = 8765
+AUDIO = (".m4b", ".mp3")
+# Suggested for audiobooks, best first.
+SUGGESTED = ["af_heart", "af_bella", "bf_emma", "bf_isabella", "am_michael", "bm_george"]
+
+
+class Refused(Exception):
+    """A request that cannot be carried out, with a reason worth showing."""
+
+
+# --- books --------------------------------------------------------------------
+
+def in_books(name: str) -> Path:
+    """A file directly inside books/, and nothing else."""
+    path = BOOKS / name
+    if not name or Path(name).name != name or "\\" in name or name.startswith(".") or not path.is_file():
+        raise Refused(f"There is no book called {name}")
+    return path
+
+
+def books() -> list[str]:
+    files = [f for f in BOOKS.glob("*") if f.suffix.lower() in ebook.SUPPORTED and f.is_file()
+             and not f.name.startswith(".") and not f.stem.endswith(("-sample", ".part"))]
+    return [f.name for f in sorted(files, key=lambda f: f.stat().st_mtime, reverse=True)]
+
+
+def save_upload(name: str, source, length: int) -> str:
+    name = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", Path(name.replace("\\", "/")).name).lstrip(". ")
+    while len(name.encode()) > 150:  # Room for what gets added; most systems stop at 255.
+        name = Path(name).stem[:-1].rstrip() + Path(name).suffix
+    if Path(name).suffix.lower() not in ebook.SUPPORTED:
+        raise Refused(f"This kind of file cannot be read. These can: {' '.join(ebook.SUPPORTED)}")
+    BOOKS.mkdir(exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=BOOKS, prefix=".upload")
+    try:
+        with os.fdopen(handle, "wb") as file:
+            while length > 0:
+                chunk = source.read(min(length, 1 << 20))
+                if not chunk:
+                    raise Refused("The upload was cut off. Please try again")
+                file.write(chunk)
+                length -= len(chunk)
+        target, number = BOOKS / name, 2
+        while target.exists() and target.read_bytes() != Path(temporary).read_bytes():
+            target = BOOKS / f"{Path(name).stem}-{number}{Path(name).suffix}"  # Never replace another book.
+            number += 1
+        os.replace(temporary, target)
+        target.chmod(0o644)
+        return target.name
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+@lru_cache(maxsize=16)
+def _details(path: Path, _changed: float) -> dict:
+    book = ebook.load(path)
+    title = book.title or path.stem.replace("_", " ")
+    document, skipped = chapters_of(book, title)
+    if not document.chapters:
+        raise Refused("No readable text was found in this book")
+    return {"book": path.name, "title": title, "author": book.author or "",
+            "english": is_english(book.markdown), "words": document.word_count,
+            "characters": len(book.markdown), "cover": bool(book.cover), "skipped": skipped,
+            "minutes": document.word_count / WORDS_PER_MINUTE,
+            "chapters": [[c.title, c.word_count] for c in document]}
+
+
+def details(name: str) -> dict:
+    path = in_books(name)
+    return _details(path, path.stat().st_mtime)
+
+
+# --- the one job --------------------------------------------------------------
+
+# What was asked for, kept until it is done, so that a restart can carry on.
+UNFINISHED = ROOT / ".cache" / "unfinished.json"
+
+class Job:
+    def __init__(self, kind: str, book: str, command: list[str], output: Path, sample: bool,
+                 asked: dict) -> None:
+        UNFINISHED.write_text(json.dumps(asked, ensure_ascii=False), encoding="utf-8")
+        self.kind, self.book, self.output, self.sample = kind, book, output, sample
+        self.state, self.note, self.error = "running", "Starting", ""
+        self.done, self.total = 0, 0
+        self.lines: list[str] = []
+        # Its own process group, so that stopping it also stops the model it started.
+        separate = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32"
+                    else {"start_new_session": True})
+        self.process = subprocess.Popen(
+            command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}, **separate)
+        threading.Thread(target=self._follow, daemon=True).start()
+
+    def _follow(self) -> None:
+        text = b""
+        while chunk := self.process.stdout.read1(4096):
+            *lines, text = re.split(rb"[\r\n]", text + chunk)  # Downloads redraw one line with \r.
+            for line in lines:
+                self._read(line.decode("utf-8", "replace").strip())
+        self._read(text.decode("utf-8", "replace").strip())
+        failed = self.process.wait()
+        if self.state == "running":
+            if failed or not self.output.exists():
+                last = next((line for line in reversed(self.lines) if line), "It stopped without a reason")
+                self.error = re.sub(r"^error: ", "", last)
+                self.state = "failed"
+            else:
+                UNFINISHED.unlink(missing_ok=True)
+                self.state = "done"
+
+    def _read(self, line: str) -> None:
+        if not line:
+            return
+        if percent := re.search(r"([\d.]+)%$", line):
+            self.note = f"{self.note.split(' – ')[0]} – {percent[1]}%"
+            return
+        self.lines = [*self.lines[-400:], line]
+        if step := re.match(r"\[\s*\d+/(\d+)\]\s*(.*)", line):
+            self.done, self.total = self.done + 1, int(step[1])
+            left = re.search(r"about (a|\d+) min(ute)? left", step[2])
+            self.note = left[0].capitalize() if left else ""
+        elif line.startswith(("downloading", "joining", "the model stopped")):
+            self.note = line.capitalize()
+        elif "passages to translate" in line:
+            self.note = "Loading the translation model"
+        elif " chapters, " in line and " -> " in line:
+            self.note = "Reading the first pages aloud"
+
+    def stop(self) -> None:
+        if self.state != "running":
+            return
+        self.state = "stopped"
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)], capture_output=True)
+        else:
+            try:
+                os.killpg(self.process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        self.process.wait()
+
+    def report(self) -> dict:
+        made = {}
+        if self.state == "done":
+            made = {"output": self.output.name, "folder": str(self.output.parent),
+                    "size": self.output.stat().st_size, "summary": self.lines[-1] if self.lines else ""}
+            if self.kind == "translate" and self.sample:
+                made["text"] = re.sub(r"\A---\n.*?\n---\n", "", self.output.read_text(encoding="utf-8"),
+                                      flags=re.DOTALL).strip()
+                made["text"] = re.sub(r"(?m)^#+ ", "", made["text"])
+        return {"kind": self.kind, "book": self.book, "sample": self.sample, "state": self.state,
+                "note": self.note, "error": self.error, "done": self.done, "total": self.total,
+                "checks": [line[7:] for line in self.lines if line.startswith("CHECK: ")],
+                "log": self.lines[-60:], **made}
+
+
+class Interrupted:
+    """What an earlier run of this program left unfinished."""
+
+    state = "interrupted"
+
+    def __init__(self, asked: dict) -> None:
+        self.asked = asked
+
+    def stop(self) -> None:
+        pass
+
+    def report(self) -> dict:
+        return {"kind": self.asked.get("kind"), "book": self.asked.get("book"),
+                "sample": bool(self.asked.get("sample")), "state": self.state, "note": "", "error": "",
+                "done": 0, "total": 0, "checks": [], "log": []}
+
+
+def left_over() -> Interrupted | None:
+    try:
+        asked = json.loads(UNFINISHED.read_text(encoding="utf-8"))
+        return Interrupted(asked) if in_books(str(asked["book"])) else None
+    except (OSError, ValueError, KeyError, TypeError, Refused):
+        return None
+
+
+job: Job | Interrupted | None = None
+starting = threading.Lock()
+
+
+def start(asked: dict) -> None:
+    global job
+    with starting:
+        if job and job.state == "running":
+            raise Refused("Another book is being made. Wait for it, or stop it first")
+        if asked.get("again"):
+            before = left_over()
+            if not before:
+                raise Refused("There is nothing to carry on with")
+            asked = before.asked
+        book, sample = in_books(str(asked.get("book", ""))), bool(asked.get("sample"))
+        stem = book.stem
+        kind = asked.get("kind")
+        if kind == "translate":
+            to = find(str(asked.get("to") or "English"))
+            fmt = asked.get("format") if asked.get("format") in ("epub", "docx", "md") else "epub"
+            output = BOOKS / f"{stem}-{LANGUAGES[to]}{'-sample.md' if sample else '.' + fmt}"
+            command = ["translate.py", str(book), "--to", to]
+            names = dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1)
+                         for line in str(asked.get("names") or "").splitlines() if re.search(r"\S\s*=\s*\S", line))
+            if names:
+                file = ROOT / ".cache" / "names.json"
+                file.write_text(json.dumps(names, ensure_ascii=False), encoding="utf-8")
+                command += ["--names", str(file)]
+        elif kind == "audiobook":
+            fmt = asked.get("format") if asked.get("format") in ("m4b", "mp3") else "m4b"
+            output = BOOKS / f"{stem}{'-sample.mp3' if sample else '.' + fmt}"
+            command = ["audiobook.py", str(book), f"--voice={asked.get('voice') or DEFAULT_VOICE}",
+                       "--speed", str(float(asked.get("speed") or 1))]
+        else:
+            raise Refused("Nothing to do")
+        if output == book:
+            raise Refused("The result would replace the book itself")
+        for key in ("title", "author"):
+            if value := " ".join(str(asked.get(key) or "").split()):
+                command.append(f"--{key}={value}")
+        if sample:
+            command.append("--sample")
+        job = Job(kind, book.name, [sys.executable, *command, "-o", str(output)], output, sample, asked)
+
+
+# --- pages --------------------------------------------------------------------
+
+def voice_list() -> list[dict]:
+    found = []
+    try:
+        with np.load(model_paths().voices) as pack:  # Just the names: no need for the whole model.
+            names = pack.files
+    except (OSError, ValueError):  # Not downloaded yet; the suggested ones always exist.
+        names = SUGGESTED
+    blends = VOICES / "blends.txt"
+    extra = blends.read_text(encoding="utf-8").split() if blends.exists() else []
+    rest = sorted((v for v in [*names, *extra] if v not in SUGGESTED), key=order)
+    for voice in [*SUGGESTED, *rest]:
+        accent, gender, _ = describe(voice)
+        label = voice if "," in voice else voice.split("_")[1].capitalize()
+        about = "blend" if "," in voice else " ".join(filter(None, [accent, gender.lower()]))
+        found.append({"id": voice, "label": f"{label} ({about})", "suggested": voice in SUGGESTED,
+                      "sample": sample_path(voice).name if sample_path(voice).exists() else ""})
+    return found
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_: object) -> None:
+        pass
+
+    def _send(self, status: int, body: bytes, kind: str, **headers: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for name, value in headers.items():
+            self.send_header(name.replace("_", "-"), value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, data: object, status: int = 200) -> None:
+        self._send(status, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+    def _file(self, path: Path, download: bool) -> None:
+        """In parts when asked: browsers need that to jump around in audio."""
+        size, first, status = path.stat().st_size, 0, 200
+        last = size - 1
+        if asked := re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "")):
+            if asked[1]:
+                first, last = int(asked[1]), min(int(asked[2] or last), last)
+            elif asked[2]:
+                first = max(0, size - int(asked[2]))
+            status = 206
+            if first > last:
+                return self._send(416, b"", "text/plain", Content_Range=f"bytes */{size}")
+        kind = "audio/mp4" if path.suffix == ".m4b" else mimetypes.guess_type(path.name)[0]
+        self.send_response(status)
+        self.send_header("Content-Type", kind or "application/octet-stream")
+        self.send_header("Content-Length", str(last - first + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+        if download:
+            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(path.name)}")
+        self.end_headers()
+        with path.open("rb") as file:
+            file.seek(first)
+            left = last - first + 1
+            while left > 0 and (chunk := file.read(min(left, 1 << 18))):
+                self.wfile.write(chunk)
+                left -= len(chunk)
+
+    def _answer(self, work) -> None:
+        Server.last_request = time.monotonic()
+        # Other web sites must not reach this server through the user's browser.
+        host = self.headers.get("Host", "").rsplit(":", 1)[0]
+        if host not in ("localhost", "127.0.0.1") or (self.command == "POST" and not self.headers.get("X-Kit")):
+            self.close_connection = True
+            return self._json({"error": "Not allowed"}, 403)
+        try:
+            work()
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+        except (Refused, ebook.EbookError, ValueError, OSError) as exc:
+            self.close_connection = True  # An upload may not have been read to its end.
+            self._json({"error": str(exc)}, 400)
+
+    def do_GET(self) -> None:
+        self._answer(self._get)
+
+    def do_POST(self) -> None:
+        self._answer(self._post)
+
+    def _get(self) -> None:
+        url = urlsplit(self.path)
+        ask = {key: values[0] for key, values in parse_qs(url.query).items()}
+        path = unquote(url.path)
+        if path == "/":
+            page = Path(__file__).with_name("page.html").read_bytes()
+            self._send(200, page, "text/html; charset=utf-8")
+        elif path == "/api/state":
+            self._json({"kit": str(ROOT), "books": books(), "languages": list(LANGUAGES), "voices": voice_list(),
+                        "model": best_model(), "formats": ebook.SUPPORTED, "job": job.report() if job else None})
+        elif path == "/api/job":
+            self._json(job.report() if job else None)
+        elif path == "/api/book":
+            self._json(details(ask.get("name", "")))
+        elif path.startswith("/files/"):
+            file = in_books(path.removeprefix("/files/"))
+            # Only audio opens in the page: a book could hold scripts.
+            self._file(file, "download" in ask or file.suffix.lower() not in AUDIO)
+        elif path.startswith("/voices/") and re.fullmatch(r"[\w.-]+\.mp3", name := path.removeprefix("/voices/")):
+            self._file(VOICES / name, False)
+        else:
+            self._json({"error": "Not found"}, 404)
+
+    def _post(self) -> None:
+        global job
+        url = urlsplit(self.path)
+        length = int(self.headers.get("Content-Length") or 0)
+        if url.path == "/api/upload":
+            name = parse_qs(url.query).get("name", [""])[0]
+            return self._json({"book": save_upload(name, self.rfile, length)})
+        asked = json.loads(self.rfile.read(length) or b"{}")
+        if url.path == "/api/start":
+            start(asked)
+        elif url.path == "/api/stop" and job:
+            job.stop()
+        elif url.path == "/api/forget" and job and job.state != "running":
+            UNFINISHED.unlink(missing_ok=True)
+            job = None
+        self._json(job.report() if job else None)
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    last_request = 0.0
+    allow_reuse_address = sys.platform != "win32"  # On Windows it would let two servers share a port.
+
+
+def already_running(port: int) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=2) as reply:
+            return json.load(reply).get("kit") == str(ROOT)
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def show(address: str) -> None:
+    remote = "SSH_CONNECTION" in os.environ
+    print(f"Open {address}")
+    if remote:
+        port = urlsplit(address).port
+        print(f"This is a remote machine. On your own computer, first run:\n"
+              f"  ssh -L {port}:localhost:{port} {os.environ.get('USER', 'user')}@"
+              f"{os.environ['SSH_CONNECTION'].split()[2]}")
+    else:
+        webbrowser.open(address)
+
+
+def stay_after_disconnect() -> None:
+    """On a remote machine a dropped connection must not end hours of work. Go on
+    without a terminal, and end once there has been nothing to do for an hour."""
+    def watch() -> None:
+        while (job and job.state == "running") or time.monotonic() - Server.last_request < 3600:
+            time.sleep(30)
+        os._exit(0)
+
+    def alone(*_: object) -> None:
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        nowhere = os.open(os.devnull, os.O_RDWR)
+        for stream in (0, 1, 2):
+            os.dup2(nowhere, stream)
+        Server.last_request = time.monotonic()
+        threading.Thread(target=watch, daemon=True).start()
+
+    signal.signal(signal.SIGHUP, alone)
+
+
+def serve(kind: str) -> int:
+    global job
+    for port in range(PORT, PORT + 20):
+        address = f"http://127.0.0.1:{port}/#{kind}"
+        if already_running(port):
+            show(address)
+            return 0
+        try:
+            server = Server(("127.0.0.1", port), Handler)
+            break
+        except OSError:
+            continue
+    else:
+        raise OSError("no free port for the page")
+    job = left_over()
+    atexit.register(lambda: job and job.stop())
+    stop_cleanly()
+    if "SSH_CONNECTION" in os.environ and hasattr(signal, "SIGHUP"):
+        stay_after_disconnect()
+    show(address)
+    print("Keep this window open while a book is being made. Ctrl+C ends it; what is done is kept.",
+          flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nended")
+    return 0

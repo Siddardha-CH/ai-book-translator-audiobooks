@@ -1,0 +1,11 @@
+# Python 3.10-3.13 (no 3.14 wheels when this was written).
+kokoro-onnx>=0.6      # the voice model's runtime; brings onnxruntime + espeak
+soundfile>=0.12.1
+numpy>=1.24
+lxml>=5               # EPUB / HTML
+markdownify>=1.1      # HTML -> Markdown
+pypdf>=5              # PDF text and bookmarks
+pypandoc_binary>=1.13 # Word, ODT, RTF, FB2; pandoc itself is inside
+mobi>=0.4             # Kindle files
+charset-normalizer>=3 # old text files that are not UTF-8
+markdown>=3.5         # Markdown -> the pages of a translated EPUB
