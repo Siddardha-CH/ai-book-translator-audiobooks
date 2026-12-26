@@ -2,7 +2,11 @@
 
 Turn an ebook in almost any language into an English ebook, and an English ebook
 into an audiobook. It all runs on your own computer, with open models: no account,
-no fee per book, and your books are never uploaded.
+no fee per book, and the kit never uploads your books.
+
+**This project is AI first.** It was written with an AI coding agent, and is made to be
+used and extended through one: open the folder in your agent and say what you want.
+[More on that below](#ai-first). Everything also works by hand, with no agent at all.
 
 | | Goes in | Comes out |
 | --- | --- | --- |
@@ -14,6 +18,7 @@ no fee per book, and your books are never uploaded.
 **Contents:** [Quick start](#quick-start) · [Is it for you?](#is-it-for-you) ·
 [Setup](#setup) · [Translating](#translating) · [Making an audiobook](#making-an-audiobook) ·
 [What to expect](#what-to-expect) · [How it works](#how-it-works) ·
+[AI first](#ai-first) ·
 [Sources and further reading](#sources-and-further-reading) ·
 [Contributing](#contributing) · [Licence](#licence)
 
@@ -177,7 +182,31 @@ setup.bat       setup for Windows
 to_linux.sh     copy the project to a Linux machine and set it up there
 books/          your books, and what is made from them (never committed)
 kit/            how it works inside; nothing here needs running by hand
+AGENTS.md       instructions for AI coding agents
+docs/           how to extend it
 ```
+
+## AI first
+
+What that means here:
+
+- **Written with AI.** The code, tests and these documents were largely written by Claude,
+  Anthropic's AI model, directed by a person. Judge it as you would any code from someone
+  you do not know: read it, run the tests, and see
+  [how far it has been tested](#is-it-for-you).
+- **Made for agents to use.** [AGENTS.md](AGENTS.md) teaches a coding agent how to turn a
+  book into an audiobook, when to stop and ask you, and what to check.
+- **Made for agents to extend.** [docs/EXTENDING.md](docs/EXTENDING.md) has step-by-step
+  recipes for new book formats, voices, translation models and options, for you or your
+  agent, with things to say to it.
+
+For example, tell your agent:
+
+> Read AGENTS.md. Make an audiobook from books/my-book.epub. Show me the chapters first,
+> then a sample in two voices, and wait for me to choose.
+
+The kit's own models run on your computer. Your coding agent is a separate thing: most send
+what they read to their provider, so keep that in mind with a private book.
 
 ## Sources and further reading
 
@@ -227,8 +256,8 @@ kit/            how it works inside; nothing here needs running by hand
 
 ## Contributing
 
-Bug reports, test results from other machines and code are welcome:
-see [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the
+Bug reports, test results from other machines and code are welcome, written by you or with
+an AI agent: see [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the
 [code of conduct](CODE_OF_CONDUCT.md), and report security problems as
 [SECURITY.md](SECURITY.md) describes.
 

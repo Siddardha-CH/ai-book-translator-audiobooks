@@ -33,7 +33,17 @@ folder paths: look before you paste.
   must be compatible with GPL-3.0. A new download needs a SHA-256 checksum.
 - Help with getting round DRM is not accepted.
 
-[CLAUDE.md](CLAUDE.md) explains the code and the traps already hit. It is written for
-coding assistants, but reads well for people too.
+[docs/EXTENDING.md](docs/EXTENDING.md) has recipes for the usual additions.
+[AGENTS.md](AGENTS.md) explains the code and the traps already hit; it is written for AI
+agents, but reads well for people too.
+
+## Using an AI agent
+
+Welcome, and expected: this project is AI first. The same standard holds for all code:
+
+- You have read the change and can explain it. You are its author, not the agent.
+- You ran the tests and made a short book yourself, and listened to it.
+- Say in the pull request that an agent helped, and what you did not test.
+- One change per pull request. Large unasked-for rewrites will be turned down.
 
 By contributing you agree that your work is under the [MIT licence](LICENSE).

@@ -9,5 +9,6 @@ First public version.
 - `audiobook.py`: English ebooks to `.m4b` with chapters and cover, in 54 voices.
 - One browser page for both.
 - Interrupted work carries on where it stopped.
+- Instructions for AI agents (`AGENTS.md`) and a guide to extending the kit.
 - Setup for Mac, Windows and Linux. Windows and Linux are not yet tested on real
   machines.
