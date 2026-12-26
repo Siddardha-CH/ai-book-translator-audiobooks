@@ -4,14 +4,58 @@
 #   Set PYTHON=/path/to/python3.x to choose the interpreter (3.10-3.13).
 # Linux: the same as setup.bat on Windows: Python, ffmpeg, voice model and the
 #   heaviest translation model the NVIDIA card holds. No sudo. Takes --model.
+#   The ready-made llama.cpp needs glibc 2.38 (Ubuntu 24.04). On an older system
+#   the same version is compiled here instead: see compile_llama.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+# The program that runs the translation model, made from source for this machine and
+# put where kit/translation.py (find_server) looks before it downloads anything.
+compile_llama() {
+  local pinned tag commit folder source nvcc jobs options
+  mapfile -t pinned < <(.venv/bin/python -c 'from kit import translation as t
+print(t.BUILDS.split("/")[-2], t.LLAMA_COMMIT, t.HOME / f"llama-{t.llama_build()}", sep="\n")')
+  tag="${pinned[0]}" commit="${pinned[1]}" folder="${pinned[2]}"
+  if "$folder/llama/llama-server" --version >/dev/null 2>&1; then return; fi
+
+  options=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DLLAMA_BUILD_TESTS=OFF
+           -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_OPENSSL=OFF)
+  if [[ "$folder" == *cuda* ]]; then
+    nvcc="$(command -v nvcc || echo /usr/local/cuda/bin/nvcc)"
+    # Only for the cards in this machine: for all of them it takes many times longer.
+    options+=(-DGGML_CUDA=ON "-DCMAKE_CUDA_COMPILER=$nvcc" "-DCMAKE_CUDA_ARCHITECTURES=$(
+      nvidia-smi --query-gpu=compute_cap --format=csv,noheader | tr -d '. ' | sort -u | paste -sd';')")
+  fi
+  # The CUDA compiler takes up to about 2 GB for each file it works on.
+  jobs="$(awk -v cores="$(nproc)" '/MemAvailable/ {n = int($2 / 2e6); print n < 1 ? 1 : n < cores ? n : cores}' /proc/meminfo)"
+
+  echo "Compiling the translation program, as this Linux is too old for the ready-made one (5-30 minutes)"
+  source="$PWD/.cache/build/llama.cpp"
+  rm -rf "$source" "$folder"
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" https://github.com/ggml-org/llama.cpp "$source"
+  [[ "$(git -C "$source" rev-parse HEAD)" == "$commit" ]] ||
+    { echo "llama.cpp $tag is not the version this project was made with" >&2; exit 1; }
+  cmake -S "$source" -B "$source/build" "${options[@]}" >"$source/build.log" 2>&1 &&
+    nice cmake --build "$source/build" --target llama-server -j "$jobs" >>"$source/build.log" 2>&1 ||
+    { tail -25 "$source/build.log" >&2; echo "Compiling failed; all of it is in $source/build.log" >&2; exit 1; }
+  mkdir -p "$folder.part/llama"
+  cp "$source/build/bin/llama-server" "$source/LICENSE" "$folder.part/llama/"
+  mv "$folder.part" "$folder"
+  rm -rf "$source"
+}
 
 if [[ "$(uname)" == "Linux" ]]; then
   [[ "$(uname -m)" == "x86_64" ]] || { echo "Only 64-bit Intel/AMD machines are supported." >&2; exit 1; }
   glibc="$(getconf GNU_LIBC_VERSION | cut -d' ' -f2)"
   if [[ "$(printf '%s\n' 2.38 "$glibc" | sort -V | head -1)" != 2.38 ]]; then
-    echo "This Linux is too old for the translation program: Ubuntu 24.04 or newer is needed." >&2; exit 1
+    old_linux=yes
+    for tool in git cmake g++; do
+      command -v "$tool" >/dev/null || { echo "First run: sudo apt install git cmake g++" >&2; exit 1; }
+    done
+    if command -v nvidia-smi >/dev/null && ! command -v nvcc >/dev/null && [[ ! -x /usr/local/cuda/bin/nvcc ]]; then
+      echo "On a Linux older than Ubuntu 24.04, first install the CUDA toolkit, version 12 or newer:" >&2
+      echo "https://developer.nvidia.com/cuda-downloads" >&2; exit 1
+    fi
   fi
   command -v curl >/dev/null || { echo "First run: sudo apt install curl" >&2; exit 1; }
 
@@ -29,6 +73,7 @@ if [[ "$(uname)" == "Linux" ]]; then
   # A .venv copied from another computer does not run, so it is replaced.
   .venv/bin/python -c '' 2>/dev/null || "$tools/uv" venv --clear --managed-python --python 3.12 .venv
   "$tools/uv" pip install --python .venv/bin/python -r requirements.txt
+  if [[ -n "${old_linux:-}" ]]; then compile_llama; fi
   .venv/bin/python -m kit.setup "$@"
   echo
   echo "Ready.  Translate a book:   python3 translate.py"

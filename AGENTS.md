@@ -125,6 +125,10 @@ one short book end to end. Traps already hit:
 - Files are written aside and renamed, so a half-made one never looks finished.
 - kokoro-onnx 0.7 raises on text over 510 phonemes even when only counting it, so
   `count_tokens` counts phonemes. Test with a paragraph of 150 words or more.
+- The ready-made llama.cpp for Linux needs glibc 2.38. On an older system `setup.sh`
+  (`compile_llama`) compiles the same version into the folder `find_server` looks in. If
+  `.cache/translate/llama-linux-*` is deleted there, run `setup.sh` again before translating.
+  A new llama.cpp version means changing `BUILDS`, `LLAMA_COMMIT` and every checksum in `LLAMA`.
 - Everything stays inside this project: the model and work
   files in `.cache/`, books and output in `books/`. Do not write elsewhere.
 

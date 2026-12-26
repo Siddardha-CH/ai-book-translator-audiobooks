@@ -82,7 +82,10 @@ model too (1.9 GB). Translation needs Apple silicon.
 
 ### Linux
 
-You need 64-bit (Intel/AMD) Ubuntu 24.04 or newer, or another system with glibc 2.38+.
+You need 64-bit (Intel/AMD) Linux, best Ubuntu 24.04 or newer, or another system with
+glibc 2.38+. On an older one, such as Ubuntu 22.04, setup compiles llama.cpp itself, which
+takes 5 to 30 minutes longer. For that it needs `git`, `cmake` and `g++`, and with an
+NVIDIA card also the [CUDA toolkit](https://developer.nvidia.com/cuda-downloads), 12 or newer.
 
 ```bash
 ./setup.sh

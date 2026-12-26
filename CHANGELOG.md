@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Setup works on Linux older than Ubuntu 24.04, such as 22.04: it compiles the translation
+  program there. Tried on Ubuntu 22.04 with an NVIDIA RTX 4090 and CUDA 12.4.
+
 ## 0.1.0 (2026-12-26)
 
 First public version.

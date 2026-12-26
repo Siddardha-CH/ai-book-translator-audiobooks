@@ -36,6 +36,7 @@ MODELS = {  # name: (address, sha256), lightest first
             "6e301af0e6d374ff16953dd61665c53e2993ef0b439e2d5ee28f1b6f6570bfea"),
 }
 BUILDS = "https://github.com/ggml-org/llama.cpp/releases/download/b13721/"
+LLAMA_COMMIT = "9835ebd03ce75497e8c6ab04397d1ef4a5c47ebe"  # The same version, for setup.sh to compile.
 LLAMA = {  # llama.cpp for each kind of machine
     "mac": [("llama-b13721-bin-macos-arm64.tar.gz",
              "0eda63d9a9d1753cde83c7441f32f4dab3d63b7834a1c58cfa5655a7eebfeb3b")],
