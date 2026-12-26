@@ -183,8 +183,7 @@ def find_ffmpeg(name: str = "ffmpeg") -> str:
     raise FFmpegNotFoundError(
         f"{name} was not found on PATH. Install it with "
         "`winget install Gyan.FFmpeg` on Windows, `brew install ffmpeg` on macOS, "
-        "or `sudo apt install ffmpeg` on Debian/Ubuntu. "
-        "WAV output works without it."
+        "or `sudo apt install ffmpeg` on Debian/Ubuntu."
     )
 
 

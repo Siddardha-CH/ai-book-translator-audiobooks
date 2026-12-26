@@ -1,4 +1,4 @@
-# Audiobook kit: instructions for AI agents
+# AI Book Translator & Audiobooks: instructions for AI agents
 
 This project is AI first: people are expected to use, fix and extend it through an agent
 like you. Two kinds of work are described here, making a book and changing the code.

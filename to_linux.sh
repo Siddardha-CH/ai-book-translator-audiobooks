@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Copy this project to a Linux machine over SSH and set it up there:
-#   ./to_linux.sh user@machine [folder]        (folder: default ~/audiobook-kit)
+#   ./to_linux.sh user@machine [folder]        (folder: default ~/ai-book-translator-audiobooks)
 # Run it again to send changes or to continue a setup that was cut off. Nothing
 # on the other machine is deleted, and files that are newer there are kept.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 host="${1:-}"
-folder="${2:-audiobook-kit}"
+folder="${2:-ai-book-translator-audiobooks}"
 folder="${folder#\~/}"  # SSH starts in the home folder anyway.
 if [[ -z "$host" || "$host" == -* ]]; then
   echo "Usage: ./to_linux.sh user@machine [folder]" >&2; exit 2

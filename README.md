@@ -1,4 +1,4 @@
-# Audiobook kit
+# AI Book Translator & Audiobooks
 
 Turn an ebook in almost any language into an English ebook, and an English ebook
 into an audiobook. It all runs on your own computer, with open models: no account,
