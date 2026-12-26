@@ -128,6 +128,15 @@ one short book end to end. Traps already hit:
 - Everything stays inside this project: the model and work
   files in `.cache/`, books and output in `books/`. Do not write elsewhere.
 
+## Releasing (only when the owner asks)
+
+1. Number: `0.x.0` for new features or anything that changes how it is used, `0.x.y` for
+   fixes. In `CHANGELOG.md`, put the changes since the last tag under
+   `## NUMBER (DATE)`, in words a reader of books understands, with what is untested.
+2. Run `python -m kit.tests`, commit, push, and wait until GitHub's tests pass.
+3. `git tag -a vNUMBER -m vNUMBER`, push the tag, and publish a GitHub release for it with
+   that part of the changelog as its notes. Never move or reuse a published tag.
+
 ## Tested so far
 
 On the Mac: a two-chapter Polish book in all 13 formats (`.azw3`, old and new
