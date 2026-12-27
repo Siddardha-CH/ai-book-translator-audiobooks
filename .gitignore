@@ -29,3 +29,5 @@ CLAUDE.local.md
 *.mp3
 *.flac
 *.wav
+# ...except the short clips on the website
+!/website/audio/*.mp3

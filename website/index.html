@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Book Translator & Audiobooks</title>
+<meta name="description" content="Free and open source. Turn an ebook in any of 102 languages into English, then into an audiobook, on your own computer. Hear the open voices and help test the next one.">
+<link rel="canonical" href="https://rohitdavas.github.io/ai-book-translator-audiobooks/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Read the book nobody translated">
+<meta property="og:description" content="Any of 102 languages into English, then read aloud. Open models, on your own computer. Come and hear the voices.">
+<meta property="og:url" content="https://rohitdavas.github.io/ai-book-translator-audiobooks/">
+<meta property="og:image" content="https://rohitdavas.github.io/ai-book-translator-audiobooks/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An open book: Japanese on the left page, English on the right">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffdf1b'/%3E%3Cpath d='M16 9C12 6 8 6 4 7v17c4-1 8-1 12 2 4-3 8-3 12-2V7c-4-1-8-1-12 2z' fill='%23fff' stroke='%23131313' stroke-width='2'/%3E%3Cpath d='M16 9v17' stroke='%23d6003c' stroke-width='2.5'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--yellow:#ffdf1b;--black:#131313;--red:#d6003c;
+--bg:light-dark(#fff,#161614);--ink:light-dark(#131313,#f4f3ee);--soft:light-dark(#575757,#b5b4ac);--line:light-dark(#d9d9d9,#3d3d39);--hot:light-dark(#c50037,#ff7093);
+--sans:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--jp:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Noto Serif JP",serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip}
+.band{padding:clamp(44px,6vw,88px) max(5vw,16px)}
+.in{max-width:1200px;margin:0 auto}
+h1,h2{font-weight:700;letter-spacing:-.025em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5vw,60px)}h2{font-size:clamp(30px,3.8vw,46px);max-width:22ch}
+h3{font-size:21px;line-height:1.25;margin:0;letter-spacing:-.01em}
+p{margin:0;max-width:64ch}a{color:inherit;text-underline-offset:3px}
+.lead{font-size:19px;margin-top:16px}
+button,.btn{font:600 16px/1.2 var(--sans);min-height:46px;padding:12px 20px;border:2px solid currentColor;border-radius:4px;background:none;color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:10px}
+.solid{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.yellow{background:var(--yellow);color:var(--black);--ink:var(--black);--bg:#fff;--soft:#3f3a12;--line:#bfa400;--hot:#b00031}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;background:#fff;color:#000;padding:10px;z-index:9}
+
+nav{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;font-size:16px}
+nav b{margin-right:auto;font-size:17px}nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
+#top{padding-top:14px;padding-bottom:clamp(36px,4vw,60px)}
+.head{display:grid;grid-template-columns:1.15fr 1fr;gap:20px 56px;align-items:end;margin:clamp(24px,3.4vw,48px) 0 clamp(24px,3vw,40px)}
+.head .lead{margin:0}
+
+.book{display:grid;grid-template-columns:1fr 1fr;position:relative;color:#1b1b1b;filter:none;background:#fff;border-radius:5px;box-shadow:0 0 0 1px #131313,5px 5px 0 #f2efe2,5px 5px 0 1px #131313,10px 10px 0 #fff,10px 10px 0 1px #131313,24px 24px 0 #dcbc00}
+.page{padding:clamp(20px,2.6vw,34px) clamp(20px,3vw,44px);position:relative}
+.page.l{background:linear-gradient(90deg,#fff 78%,#e4e2d8)}.page.r{background:linear-gradient(270deg,#fff 78%,#e4e2d8)}
+.page small{display:block;font:14px/1.4 var(--sans);color:#5c5c5c;margin-bottom:18px}
+.ribbon{position:absolute;left:calc(50% - 11px);top:-1px;width:22px;height:calc(100% + 44px);background:linear-gradient(90deg,#a8002f,#d6003c 45%);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 14px),0 100%);z-index:1}
+#jp{writing-mode:vertical-rl;font:clamp(17px,1.55vw,20px)/1.9 var(--jp);height:clamp(300px,25.5vw,330px);margin:0 auto;max-width:none}
+#en{font:clamp(18px,1.65vw,22px)/1.62 var(--serif)}
+#jp span,#en span{border-radius:2px;transition:background .2s}
+.on{background:var(--yellow);box-shadow:0 0 0 3px var(--yellow)}
+#en span{cursor:pointer}
+.player{display:grid;grid-template-columns:auto 1fr;gap:18px 28px;align-items:start;margin-top:66px}
+#play{background:var(--red);border-color:var(--red);color:#fff;font-size:18px;min-height:58px;padding:0 28px;min-width:172px;justify-content:center}
+.voices{display:flex;flex-wrap:wrap;gap:14px 34px}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;font-size:15px;margin-bottom:8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{position:relative;cursor:pointer}.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opts span{display:block;padding:10px 15px;border:2px solid #131313;border-radius:4px;font-weight:600;font-size:16px;line-height:1.3}
+.opts input:checked+span{background:#131313;color:#fff}.opts input:focus-visible+span{outline:3px solid var(--red);outline-offset:3px}
+.fine{font-size:15px;color:var(--soft);margin-top:20px;max-width:88ch}
+
+.two{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(28px,5vw,72px);align-items:center}
+.shot{width:100%;height:auto;display:block;border-radius:6px;border:1px solid var(--line)}
+dl{margin:32px 0 0}dl>div{border-top:1px solid var(--line);padding:16px 0}dt{font-weight:700;font-size:19px}dd{margin:2px 0 0;color:var(--soft)}
+
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:36px}
+.ab>div{background:#fff;color:#131313;border:2px solid #131313;border-radius:6px;padding:clamp(18px,2.4vw,30px);display:flex;flex-direction:column;gap:18px}
+.ab .big{font-size:clamp(56px,8vw,104px);font-weight:700;line-height:.9;letter-spacing:-.04em}
+.ab .row{display:flex;flex-wrap:wrap;gap:10px}
+.bar{height:6px;background:#e6e6e6;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--red)}
+#verdict{margin-top:26px;font-size:19px;min-height:3.2em}
+
+.list{list-style:none;margin:36px 0 0;padding:0;border-bottom:1px solid var(--line)}
+.list li{display:grid;grid-template-columns:96px minmax(0,1.1fr) minmax(0,1.6fr) 170px;gap:6px 26px;align-items:center;padding:17px 0;border-top:1px solid var(--line)}
+.list .n{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1}.list .n.no{font-size:16px;letter-spacing:0;font-weight:400;color:var(--soft);line-height:1.25}
+.list small{display:block;font-size:15px;color:var(--soft);font-weight:400}
+.list .act{justify-self:end;text-align:right}.list .act a{color:var(--hot);font-weight:600;display:inline-block;padding:10px 0}
+.list .done{font-weight:600}
+
+.jobs{display:grid;grid-template-columns:1fr 1fr;gap:0 clamp(28px,5vw,72px);margin-top:36px}
+.jobs>a{text-decoration:none;border-top:2px solid var(--ink);padding:20px 0 28px;display:block}
+.jobs>a:hover h3{text-decoration:underline}.jobs p{margin-top:6px}
+.ask{margin-top:20px;border:2px solid #131313;border-radius:6px;background:#fff;padding:clamp(18px,2.6vw,32px);display:grid;grid-template-columns:1fr auto;gap:16px 28px;align-items:center}
+.ask q{font:clamp(18px,1.7vw,21px)/1.5 var(--serif);display:block;margin-top:8px;quotes:none}
+
+pre{margin:0;overflow-x:auto;background:#131313;color:#f7f5ea;border-radius:6px;padding:22px 24px;font:15px/1.75 ui-monospace,Menlo,Consolas,monospace}
+pre i{color:#ffdf1b;font-style:normal}
+.cmd .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.plain{padding-left:20px;margin:20px 0 0}.plain li{margin:8px 0}
+footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:28px 56px}footer ul{list-style:none;padding:0;margin:0}footer li a{display:inline-block;padding:7px 0}
+
+@media(max-width:860px){#jp{font-size:15px;line-height:1.7;height:310px}.head,.two,.jobs,footer .cols{grid-template-columns:minmax(0,1fr)}
+.list li{grid-template-columns:76px minmax(0,1fr)}.list .why,.list .act{grid-column:2;justify-self:start;text-align:left}.ask{grid-template-columns:minmax(0,1fr)}.ask button{justify-self:start}}
+@media(max-width:640px){nav b{width:100%}nav{gap:0 22px}.book{grid-template-columns:minmax(0,1fr)}
+.page.l{background:#fff;border-bottom:1px solid #cfccbd;padding-bottom:24px}.page.r{background:#fff}.ribbon{display:none}
+.player{grid-template-columns:minmax(0,1fr);margin-top:50px}#play{width:100%}.ab{grid-template-columns:minmax(0,1fr)}
+.book{margin-right:10px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="band yellow" id="top"><div class="in">
+<nav aria-label="Main"><b>AI Book Translator & Audiobooks</b><a href="#voices">Voices</a><a href="#help">Help out</a><a href="#start">Get it</a><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks">GitHub</a></nav>
+<div class="head"><h1>Read the book nobody translated</h1>
+<p class="lead">Give it an ebook in any of 102 languages. It comes back in English, and then as an audiobook. It is free, open source, and runs on your own computer.</p></div>
+
+<div class="book"><div class="page l"><small>Natsume Sōseki, <i>Kokoro</i>, 1914</small><p id="jp" lang="ja"></p></div><i class="ribbon"></i><div class="page r"><small>The kit’s translation, unedited</small><p id="en"></p></div></div>
+
+<div class="player"><button id="play" type="button">Read it to me</button>
+<div class="voices" id="picks"></div></div>
+<p class="fine">Both the English and the voices were made on a laptop with 8 GB of memory, using the smallest of the four translation models. Every voice here is synthetic. Kokoro is built in. Phonon is on trial: we like it, and it still has to be added.</p>
+</div></header>
+
+<main id="main">
+<section class="band"><div class="in two">
+<div><h2>Two jobs, one simple page</h2>
+<dl><div><dt>Translate a book</dt><dd>EPUB, Kindle, Word, PDF, HTML or text goes in. An English EPUB comes out.</dd></div>
+<div><dt>Make an audiobook</dt><dd>Choose from 54 voices. You get one file with chapters and a cover.</dd></div>
+<div><dt>Stop whenever you like</dt><dd>Close it or lose power, and it carries on from where it was.</dd></div>
+<div><dt>Keep your books to yourself</dt><dd>The kit never uploads them. There is no account and no fee per book.</dd></div></dl></div>
+<img class="shot" src="page.jpg" width="1211" height="908" loading="lazy" alt="The kit’s page: choose a book, then set its title, author, language and format">
+</div></section>
+
+<section class="band yellow" id="blind"><div class="in">
+<h2>Which voice would you spend ten hours with?</h2>
+<p class="lead">Two open voices read the same page. Listen to both, choose one, and we will tell you which is which.</p>
+<div class="ab" id="ab"></div>
+<p id="verdict" aria-live="polite">Nothing is recorded. Your choice stays on this page.</p>
+</div></section>
+
+<section class="band" id="voices"><div class="in">
+<h2>Ten open voices. We have tried two.</h2>
+<p class="lead">All of these have a licence that allows any use. Most need a graphics card that we do not always have to hand. If you have one, run a voice on a page of a book and let everyone hear it. <a href="https://github.com/rohitdavas/ai-book-translator-audiobooks/blob/main/docs/EXTENDING.md#use-another-voice-engine">Here is how to plug one in</a>.</p>
+<ul class="list" id="list"></ul>
+<p class="fine">The number is the <a href="https://artificialanalysis.ai/text-to-speech/leaderboard/provider-voice">Artificial Analysis listening score</a> for English, checked on 26 December 2026: people compare two short clips without knowing the makers, and higher is better. It cannot tell you how a voice wears over a whole book. That is what we want to find out. <a href="https://github.com/rohitdavas/ai-book-translator-audiobooks/blob/main/docs/whiteboards/models.md">See every model we looked at</a>, including the ones that are not open.</p>
+</div></section>
+
+<section class="band yellow" id="help"><div class="in">
+<h2>You do not have to write code to help</h2>
+<p class="lead">The project is new, so one good report changes what happens next.</p>
+<div class="jobs" id="jobs"></div>
+<div class="ask"><div><h3>Working with an AI agent? Paste this.</h3><q id="prompt">Read AGENTS.md and docs/EXTENDING.md. Add Phonon 31M as a second voice engine, following the recipe. Add a test, run all the tests, make a one-minute sample, and show me the difference before you commit.</q></div><button id="copyp" type="button">Copy</button></div>
+<p class="fine">The project is AI first: it was largely written by Claude, directed by a person, and is laid out for agents to extend. You read, test and listen to what you send in.</p>
+</div></section>
+
+<section class="band" id="start"><div class="in two">
+<div><h2>Start with a sample page</h2>
+<p class="lead">On a Mac with Apple silicon, with Python 3.10 to 3.13 and ffmpeg. Setup downloads about 350 MB, and the first translation another 1.9 GB.</p>
+<ul class="plain"><li><b>Linux:</b> the same commands. It picks a heavier model if you have an NVIDIA card.</li><li><b>Windows:</b> double-click <code>setup.bat</code>. Nobody has reported trying it yet, so you could be the first.</li></ul>
+<p class="fine">What to expect: a machine’s translation, good for reading a book you otherwise could not. One steady narrator, in English only. No books with DRM. We have not yet run a full-length novel from start to finish.</p></div>
+<div class="cmd"><pre id="cmds" tabindex="0">git clone https://github.com/rohitdavas/ai-book-translator-audiobooks.git
+cd ai-book-translator-audiobooks
+./setup.sh
+python3 translate.py   <i># into English</i>
+python3 audiobook.py   <i># into an audiobook</i></pre>
+<div class="row"><button class="solid" id="copyc" type="button">Copy the commands</button><a class="btn" href="https://github.com/rohitdavas/ai-book-translator-audiobooks#readme">Read the guide</a></div></div>
+</div></section>
+</main>
+
+<footer class="band yellow"><div class="in cols">
+<div><h3>Know someone who reads in two languages?</h3><p style="margin:8px 0 18px">Send them this page. A star on GitHub also helps other people find it.</p><a class="btn solid" href="https://github.com/rohitdavas/ai-book-translator-audiobooks">Star it on GitHub</a></div>
+<ul><li><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks/blob/main/CONTRIBUTING.md">How to contribute</a></li><li><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks/blob/main/docs/EXTENDING.md">Extend it</a></li><li><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks/issues">Issues</a></li><li><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks/releases">Releases</a></li></ul>
+<ul><li><a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a>, the voice</li><li><a href="https://github.com/Tencent-Hunyuan/Hy-MT3">Hy-MT3</a>, the translator</li><li><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks/blob/main/THIRD_PARTY.md">Everything it is built on</a></li><li><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks/blob/main/LICENSE">MIT licence</a></li></ul>
+<p class="fine" style="grid-column:1/-1;margin:0">Owning an ebook does not by itself let you publish a translation or an audiobook of it. Use books in the public domain, or keep the result to yourself as far as your law permits. This page sets no cookies and has no tracking.</p>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),repo='https://github.com/rohitdavas/ai-book-translator-audiobooks';
+const jp=['私はその人を常に先生と呼んでいた。','だからここでもただ先生と書くだけで本名は打ち明けない。','これは世間を憚かる遠慮というよりも、その方が私にとって自然だからである。','私はその人の記憶を呼び起すごとに、すぐ「先生」といいたくなる。','筆を執っても心持は同じ事である。','よそよそしい頭文字などはとても使う気にならない。'];
+const en=['I always called that person “Teacher.”','So here too, simply writing “Teacher” means I do not reveal his real name.','This is less a restraint born of shyness toward society than something that is more natural for me.','Every time I recall that person’s memory, I immediately want to say “Teacher.”','When I set pen to paper, my feeling remains the same.','I would never feel inclined to use any awkward initial letters.'];
+// Where each sentence starts, in seconds
+const clips={'kokoro-af-heart':[0,2.28,7.28,13.22,18.09,21.51],'kokoro-bf-emma':[0,2.07,6.56,11.35,15.98,19.35],'kokoro-bm-george':[0,2.05,6.85,12.33,17.19,20.94],'phonon-delia':[0,2.34,7.12,12.49,17.09,20.79],'phonon-hugh':[0,2.23,6.82,11.92,16.54,20.25]};
+$('#jp').innerHTML=jp.map(s=>`<span>${s}</span>`).join('');
+$('#en').innerHTML=en.map(s=>`<span>${s}</span>`).join(' ');
+$('#picks').innerHTML=[['Kokoro, built in',[['kokoro-af-heart','Heart'],['kokoro-bf-emma','Emma'],['kokoro-bm-george','George']]],['Phonon, on trial',[['phonon-delia','Delia'],['phonon-hugh','Hugh']]]]
+ .map(([t,v])=>`<fieldset><legend>${t}</legend><div class="opts">${v.map(([id,n])=>`<label><input type="radio" name="voice" id="${id}" value="${id}"${id=='kokoro-af-heart'?' checked':''}><span>${n}</span></label>`).join('')}</div></fieldset>`).join('');
+
+const spans=[...document.querySelectorAll('#en span')],jspans=[...document.querySelectorAll('#jp span')],play=$('#play');
+const voice=()=>$('input[name=voice]:checked').value;
+const audio=new Audio();audio.preload='none';audio.src=`audio/${voice()}.mp3`;
+const others=[];
+const light=()=>{const on=!audio.paused||audio.currentTime>0&&!audio.ended,at=clips[voice()].findLastIndex(s=>audio.currentTime>=s);
+ [spans,jspans].forEach(l=>l.forEach((s,i)=>s.classList.toggle('on',on&&i==at)));if(!audio.paused)requestAnimationFrame(light)};
+const go=a=>{[audio,...others].forEach(x=>x!=a&&x.pause());a.play().catch(e=>{if(e.name!='AbortError')play.textContent='Could not play'})};
+audio.onplay=()=>{play.textContent='Pause';light()};
+audio.onpause=audio.onended=()=>{play.textContent=audio.currentTime>0&&!audio.ended?'Carry on':'Read it to me';light()};
+play.onclick=()=>audio.paused?go(audio):audio.pause();
+// A new voice takes over at the start of the sentence being read
+$('#picks').onchange=()=>{const i=Math.max(0,spans.findIndex(s=>s.classList.contains('on')));audio.src=`audio/${voice()}.mp3`;audio.currentTime=clips[voice()][i];go(audio)};
+spans.forEach((s,i)=>s.onclick=()=>{audio.currentTime=clips[voice()][i];go(audio)});
+
+const pair=[{f:'kokoro-af-bella',n:'Kokoro (Bella)',o:'phonon',t:'It is the voice engine built into the kit today.'},{f:'phonon-imogen',n:'Phonon (Imogen)',o:'kokoro',t:'It is not in the kit yet. Adding it is one of the jobs below.'}];
+if(Math.random()<.5)pair.reverse();
+$('#ab').innerHTML=['A','B'].map((l,i)=>`<div><div class="big">${l}</div><div class="bar"><i></i></div><div class="row"><button type="button" class="solid" data-play="${i}" aria-label="Listen to ${l}">Listen</button><button type="button" data-pick="${i}">I prefer ${l}</button></div></div>`).join('');
+document.querySelectorAll('[data-play]').forEach((b,i)=>{const a=new Audio();a.preload='none';a.src=`audio/${pair[i].f}.mp3`;others.push(a);const bar=b.closest('.ab>div').querySelector('i');
+ b.onclick=()=>a.paused?go(a):a.pause();a.onplay=()=>b.textContent='Pause';a.onpause=a.onended=()=>b.textContent='Listen';a.ontimeupdate=()=>bar.style.width=(a.currentTime/a.duration*100||0)+'%'});
+document.querySelectorAll('[data-pick]').forEach((b,i)=>b.onclick=()=>{document.querySelectorAll('.big').forEach((x,k)=>{x.textContent=pair[k].n.split(' ')[0];x.style.fontSize='clamp(40px,5vw,64px)'});
+ document.querySelectorAll('[data-pick]').forEach(x=>x.hidden=true);
+ $('#verdict').innerHTML=`<b>You chose ${pair[i].n}.</b> ${pair[i].t} In public listening tests Phonon scores 1105 and Kokoro 1060. <a href="${repo}/issues/new?template=voice-audition.md">Tell us why you chose it</a>.`});
+
+const rows=[[1175,'Ming-3.0','inclusionAI/Ming-3.0-tts-0.5B','Best score of the fully open voices','The scored size is not stated'],[1105,'Phonon 31M','gradium/phonon-31m-en','Tiny and quick, even without a graphics card','English only',1],[1060,'Kokoro 82M','hexgrad/Kokoro-82M','Steady and light, with 54 voices','Runs on a laptop',2],[1048,'Maya1','maya-research/maya1','Describe the voice you want in words','Graphics card'],[1021,'Chatterbox','ResembleAI/chatterbox','Turn the emotion up or down','Small'],[957,'VibeVoice 1.5B','microsoft/VibeVoice-1.5B','Up to 90 minutes in one go','Its makers advise research use only'],[0,'ZONOS3-Mini','Zyphra/ZONOS3-Mini','Set the emotion word by word. Next on our list','Graphics card'],[0,'Orpheus 3B','canopylabs/orpheus-3b-0.1-ft','Can laugh, sigh and gasp on cue','Graphics card'],[0,'VoxCPM2','openbmb/VoxCPM2','Many languages','Card with about 8 GB'],[0,'FireRedTTS3','FireRedTeam/FireRedTTS3-Instruct-HF','Follows instructions on how to read','Graphics card']];
+$('#list').innerHTML=rows.map(([n,name,id,why,need,st])=>`<li><div class="n${n?'':' no'}">${n||'No score yet'}</div><h3><a href="https://huggingface.co/${id}">${name}</a></h3><div class="why">${why}<small>${need}</small></div><div class="act">${st==2?'<span class="done">Built in</span>':st==1?'<span class="done">Tried and liked</span>':`<a href="${repo}/issues/new?template=voice-audition.md&title=${encodeURIComponent('Voice audition: '+name)}" aria-label="Audition ${name}">Audition it</a>`}</div></li>`).join('');
+
+$('#jobs').innerHTML=[['Have a graphics card? Audition a voice.','Run one of the open voices on a page of a public-domain book. Post how it sounded, how fast it was, and a clip.','voice-audition.md'],['Have a Windows PC? Run the setup.','Double-click setup.bat and say how it went, good or bad.','test-report.md'],['Read another language? Judge a page.','Translate the first page of a book you know. Tell us what it got wrong.','test-report.md'],['Have a long book? Go all the way.','We have only made short ones. Run a whole novel overnight and report back.','test-report.md']]
+ .map(([h,p,t])=>`<a href="${repo}/issues/new?template=${t}"><h3>${h}</h3><p>${p}</p></a>`).join('');
+
+const copy=(b,s)=>$(b).onclick=async()=>{const t=$(b).textContent;try{await navigator.clipboard.writeText($(s).textContent);$(b).textContent='Copied'}catch{getSelection().selectAllChildren($(s));$(b).textContent='Selected, now copy'}setTimeout(()=>$(b).textContent=t,1800)};
+copy('#copyp','#prompt');copy('#copyc','#cmds');
+}
+</script>
+</body>
+</html>

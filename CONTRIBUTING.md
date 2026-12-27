@@ -7,6 +7,8 @@ Thank you for helping.
 - Try `setup.bat` on Windows or `setup.sh` on Linux and say how it went.
 - Run a full-length book from start to finish.
 - Try the 30B model.
+- Audition an [open source voice](docs/whiteboards/models.md) on a page of a book and
+  [say how it sounded](https://github.com/rohitdavas/ai-book-translator-audiobooks/issues/new?template=voice-audition.md).
 - Report a book that comes out wrong.
 
 ## Reporting a problem

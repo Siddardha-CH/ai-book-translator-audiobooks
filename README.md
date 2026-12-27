@@ -6,6 +6,8 @@ Turn an ebook in almost any language into an English ebook, and an English ebook
 into an audiobook. It all runs on your own computer, with open models: no account,
 no fee per book, and the kit never uploads your books.
 
+**[Hear the voices on the website](https://rohitdavas.github.io/ai-book-translator-audiobooks/)**, and help choose the next one.
+
 **This project is AI first.** It was written with an AI coding agent, and is made to be
 used and extended through one: open the folder in your agent and say what you want.
 [More on that below](#ai-first). Everything also works by hand, with no agent at all.
@@ -190,6 +192,7 @@ books/          your books, and what is made from them (never committed)
 kit/            how it works inside; nothing here needs running by hand
 AGENTS.md       instructions for AI coding agents
 docs/           how to extend it
+website/        the project's website, published by GitHub Pages
 ```
 
 ## AI first
