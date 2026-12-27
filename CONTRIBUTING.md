@@ -8,12 +8,22 @@ Thank you for helping.
 - Run a full-length book from start to finish.
 - Try the 30B model.
 - Audition an [open source voice](docs/whiteboards/models.md) on a page of a book and
-  [say how it sounded](https://github.com/rohitdavas/ai-book-translator-audiobooks/issues/new?template=voice-audition.md).
+  [say how it sounded](https://github.com/rohitdavas/ai-book-translator-audiobooks/issues/new?template=voice-audition.yml).
+- Read another language? [Show us a passage](https://github.com/rohitdavas/ai-book-translator-audiobooks/issues/new?template=translation.yml)
+  that was translated badly.
 - Report a book that comes out wrong.
+
+[ROADMAP.md](ROADMAP.md) says what comes next.
+
+## Questions and ideas
+
+Ask in [Discussions](https://github.com/rohitdavas/ai-book-translator-audiobooks/discussions).
+Issues are for faults, test results and jobs to be done.
 
 ## Reporting a problem
 
-Open an issue with your system, the command, and what it printed. Please **do not attach
+[Open an issue](https://github.com/rohitdavas/ai-book-translator-audiobooks/issues/new/choose)
+and pick the form that fits. Please **do not attach
 books that are under copyright**; a few lines that show the problem, or a link to a
 public-domain book, are enough. What a command prints can contain your user name in
 folder paths: look before you paste.
