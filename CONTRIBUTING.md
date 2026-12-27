@@ -2,6 +2,29 @@
 
 Thank you for helping.
 
+## Your first contribution
+
+Pick one of the [good first issues](https://github.com/rohitdavas/ai-book-translator-audiobooks/contribute).
+Say in a comment that you are taking it, and start; there is no need to wait for an answer.
+
+- **No coding:** try the reader on your phone, judge a translated page, or run the Windows setup.
+  A comment or a filled-in form is the whole job.
+- **A little Python:** the narrator says some things wrongly, such as "Lt. Smith". Each of these is
+  a few lines and a test. You need no graphics card and no models, only Python 3.10 to 3.13 and ffmpeg:
+
+```bash
+# Fork the project on GitHub first, then, in your copy:
+python3.13 -m venv .venv      # or 3.10, 3.11, 3.12; not newer
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m kit.tests
+.venv/bin/python -c "from kit.narrate import speakable; print(speakable('Dr. Lee paid £3.'))"
+```
+
+(On Windows, `py -3.13 -m venv .venv`, then `.venv\Scripts\python` in place of `.venv/bin/python`.)
+
+The last line shows what the narrator will be given to say. For these text fixes you can
+skip the short book asked for below; say so in the pull request. Stuck? Ask in the issue.
+
 ## Most useful right now
 
 - Try `setup.bat` on Windows and say how it went. Linux other than Ubuntu 22.04 helps too.
