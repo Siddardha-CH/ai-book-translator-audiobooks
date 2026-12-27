@@ -59,6 +59,13 @@ A Mac uses the 1.8B model; heavier ones are for Windows and Linux machines with 
 cards, where they are picked automatically. On 8 GB of memory do not go heavier. Never
 translate and narrate at the same time.
 
+## Reading side by side
+
+Both scripts leave `BOOK-en.reader.json` beside the book: both languages by sentence, and
+from `audiobook.py` the time of each. To read, the user starts either script without a book
+and picks it under "Read side by side", or opens that file and the audiobook on the website's
+`reader/` page. If a book has none, run `translate.py` on it again (finished passages are kept).
+
 ## When something is wrong
 
 | Symptom | Do |
@@ -102,6 +109,12 @@ translate and narrate at the same time.
 - `kit/narration.py`: skip list (`SKIP`), work folder, cover.
 - `kit/narrate/`: `book_text.py` money, times, numerals; `speech_text.py` symbols,
   units, abbreviations; `pipeline.py`, `audio.py` synthesis, joining, encoding.
+- `kit/reader.py`: the `.reader.json` file, and which sentence belongs to which.
+  `kit/narrate/timing.py`: cutting sentences, and finding when each is spoken by its pauses.
+  `website/reader/index.html`: the reader itself, one file for both the kit and the website.
+  A change to the file's shape must be made in all three.
+- `website/theme.css`: the look of every page. Any new page uses it (linked, or put inside
+  a page that must stand alone, as `kit/voices.py` does); no page sets its own colours or fonts.
 - `kit/web.py` only starts the two scripts and reads what they print, so a changed
   `[n/m]`, `CHECK:` or `error:` line must be changed there too.
 - `kit/start.py`: moves to `.venv`'s Python. `kit/setup.py`: what setup downloads.

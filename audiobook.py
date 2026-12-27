@@ -25,11 +25,13 @@ import sys
 import time
 from pathlib import Path
 
-from kit import ebook
+from kit import ebook, reader
 from kit.languages import is_english
 from kit.narrate import NarrateError, Narrator, Settings
 from kit.narrate.audio import probe_duration
+from kit.narrate.document import Document
 from kit.narrate.models import ensure_models
+from kit.narrate.pipeline import times_of
 from kit.narration import (DEFAULT_VOICE, WORDS_PER_MINUTE, add_cover, chapters_of, clock, english_for,
                            first_words, work_folder)
 
@@ -97,6 +99,7 @@ def main() -> int:
         return 0
 
     document, skipped = chapters_of(book, title, args.keep_all)
+    whole = Document(document.everything)
     if skipped:
         print(f"skipping (--keep-all to include): {', '.join(skipped)}")
     if not document.chapters:
@@ -178,6 +181,11 @@ def main() -> int:
     # Only now: until the file exists, a retry carries on from these.
     for part in result.parts:
         part.unlink(missing_ok=True)
+        times_of(part).unlink(missing_ok=True)
+    if not args.sample:
+        chapters = reader.with_sound(whole, result.spoken, reader.load(reader.beside(args.book)))
+        print("to read along: "
+              f"{reader.save(reader.beside(output), chapters, title, author, 'en', output.name)}")
     for text in result.lost:
         print(f"CHECK: could not be read aloud: {text[:90]}")
     print(f"\n{output}  {clock(result.duration)}, {len(result.chapters)} chapters, "

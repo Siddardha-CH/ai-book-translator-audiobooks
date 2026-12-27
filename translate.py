@@ -23,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from kit import ebook, epub
+from kit import ebook, epub, reader
 from kit.languages import LANGUAGES, find, is_english
 from kit.translation import MODELS, TranslateError, best_model, passages, size, translate_all
 
@@ -113,6 +113,9 @@ def main() -> int:
         else:
             part.write_text(text, encoding="utf-8")
     part.replace(output)
+    if not args.sample:
+        chapters = reader.from_translation(groups, [result for result, _ in results])
+        print(f"to read both side by side: {reader.save(reader.beside(output), chapters, title, author, code)}")
 
     doubts = [(wrong, result) for result, wrong in results if wrong]
     for wrong, passage in doubts:

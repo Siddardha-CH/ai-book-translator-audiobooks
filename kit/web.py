@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import numpy as np
 
-from . import ebook
+from . import ebook, reader
 from .languages import LANGUAGES, find, is_english
 from .narrate import model_paths
 from .narration import DEFAULT_VOICE, WORDS_PER_MINUTE, chapters_of
@@ -37,6 +37,7 @@ from .voices import describe, order, sample_path
 
 PORT = 8765
 AUDIO = (".m4b", ".mp3")
+WEBSITE = ROOT / "website"  # The reader and the theme are the same there and here.
 # Suggested for audiobooks, best first.
 SUGGESTED = ["af_heart", "af_bella", "bf_emma", "bf_isabella", "am_michael", "bm_george"]
 
@@ -59,6 +60,12 @@ def books() -> list[str]:
     files = [f for f in BOOKS.glob("*") if f.suffix.lower() in ebook.SUPPORTED and f.is_file()
              and not f.name.startswith(".") and not f.stem.endswith(("-sample", ".part"))]
     return [f.name for f in sorted(files, key=lambda f: f.stat().st_mtime, reverse=True)]
+
+
+def readable() -> list[dict]:
+    """Books that open in the reader, the newest first."""
+    files = sorted(BOOKS.glob("*" + reader.ENDING), key=lambda f: f.stat().st_mtime, reverse=True)
+    return [{"file": f.name, "name": f.name.removesuffix(reader.ENDING)} for f in files if not f.name.startswith(".")]
 
 
 def save_upload(name: str, source, length: int) -> str:
@@ -180,6 +187,7 @@ class Job:
         made = {}
         if self.state == "done":
             made = {"output": self.output.name, "folder": str(self.output.parent),
+                    "read": reader.beside(self.output).name if reader.beside(self.output).exists() else "",
                     "size": self.output.stat().st_size, "summary": self.lines[-1] if self.lines else ""}
             if self.kind == "translate" and self.sample:
                 made["text"] = re.sub(r"\A---\n.*?\n---\n", "", self.output.read_text(encoding="utf-8"),
@@ -360,8 +368,12 @@ class Handler(BaseHTTPRequestHandler):
             page = Path(__file__).with_name("page.html").read_bytes()
             self._send(200, page, "text/html; charset=utf-8")
         elif path == "/api/state":
-            self._json({"kit": str(ROOT), "books": books(), "languages": list(LANGUAGES), "voices": voice_list(),
+            self._json({"kit": str(ROOT), "books": books(), "readable": readable(), "languages": list(LANGUAGES), "voices": voice_list(),
                         "model": best_model(), "formats": ebook.SUPPORTED, "job": job.report() if job else None})
+        elif path == "/reader":
+            self._send(200, (WEBSITE / "reader" / "index.html").read_bytes(), "text/html; charset=utf-8")
+        elif path == "/theme.css":
+            self._send(200, (WEBSITE / "theme.css").read_bytes(), "text/css; charset=utf-8")
         elif path == "/api/job":
             self._json(job.report() if job else None)
         elif path == "/api/book":

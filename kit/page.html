@@ -4,67 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Book Translator &amp; Audiobooks</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffdf1b'/%3E%3Cpath d='M16 9C12 6 8 6 4 7v17c4-1 8-1 12 2 4-3 8-3 12-2V7c-4-1-8-1-12 2z' fill='%23fff' stroke='%23131313' stroke-width='2'/%3E%3Cpath d='M16 9v17' stroke='%23d6003c' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/theme.css">
 <style>
-:root {
-  color-scheme: light dark;
-  --page: #f4f5f3; --card: #ffffff; --ink: #1d2422; --soft: #5f6b67; --line: #d9deda;
-  --accent: #1f6f5c; --on-accent: #ffffff; --tint: #e6f0ec; --bad: #a4342a; --bad-tint: #f9eae8;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --page: #151918; --card: #1e2422; --ink: #e8ecea; --soft: #9caaa5; --line: #36403c;
-          --accent: #6cc4aa; --on-accent: #10201b; --tint: #24352f; --bad: #f0998f; --bad-tint: #3a2523; }
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
-main { max-width: 680px; margin: 0 auto; padding: 32px 16px 80px; }
-[hidden] { display: none !important; }
-h1 { font-size: 24px; line-height: 1.25; margin: 0; }
-h2 { font-size: 17px; margin: 0 0 12px; }
-p { margin: 0; }
-.soft { color: var(--soft); font-size: 14px; }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 24px; }
-.tabs button { padding: 14px 12px; border: 1px solid var(--line); background: var(--card); font-weight: 600; }
-.tabs button[aria-selected=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-top: 16px; }
-button, select, input, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--card); padding: 9px 16px; min-height: 42px; }
-button:hover:not(:disabled) { border-color: var(--accent); }
-button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main { max-width: 760px; margin: 0 auto; padding: 18px 26px 80px 16px; }
+header { font-weight: 700; font-size: 17px; margin-bottom: 26px; }
+h1 { font-size: clamp(34px, 6vw, 48px); }
+#intro { font-size: 18px; color: var(--ink); margin: 8px 0 24px; }
+h2 { font-size: 22px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 14px; }
+.soft { color: var(--soft); font-size: 15px; }
+.tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 30px; }
+.tabs button { flex: 1 1 200px; min-height: 54px; font-size: 17px; }
+.tabs button[aria-selected=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+section { padding: clamp(18px, 4vw, 30px); margin-top: 26px; }
+input, textarea { font: inherit; color: inherit; }
+button:hover:not(:disabled) { text-decoration: underline; }
 input:not([type=range]):not([type=file]), select, textarea {
-  width: 100%; padding: 9px 11px; min-height: 42px; border: 1px solid var(--line); border-radius: 8px; background: var(--page);
+  width: 100%; padding: 9px 12px; min-height: 46px; border: 2px solid var(--edge); border-radius: 4px; background: var(--paper); font-weight: 400;
 }
-label > span, .label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+label > span, .label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 5px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .wide { grid-column: 1 / -1; }
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.row > select { flex: 1; width: auto; min-width: 0; }
-.drop { display: block; border: 2px dashed var(--line); border-radius: 10px; padding: 24px 16px; text-align: center; cursor: pointer; }
-.drop:hover, .drop.over { border-color: var(--accent); background: var(--tint); }
-.drop:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.row > select { flex: 1; width: auto; }
+.drop { display: block; border: 2px dashed var(--edge); border-radius: 4px; padding: 30px 16px; text-align: center; cursor: pointer; font-size: 18px; }
+.drop:hover, .drop.over { background: var(--lit); }
+.drop:hover .soft, .drop.over .soft { color: inherit; }
+.drop:focus-within { outline: 3px solid var(--red); outline-offset: 2px; }
 .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.drop b { color: var(--accent); }
-.or { display: block; margin-top: 16px; }
-.message { margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: var(--tint); }
-.message.bad { background: var(--bad-tint); color: var(--bad); }
+.drop b { text-decoration: underline; text-underline-offset: 3px; }
+.or { display: block; margin-top: 18px; }
+.message { margin-top: 14px; padding: 12px 14px; border-radius: 4px; background: var(--lit); }
+.message.bad { background: none; border: 2px solid var(--hot); color: var(--hot); }
 .message .row { margin-top: 10px; }
-details { margin-top: 16px; }
-summary { cursor: pointer; color: var(--soft); font-size: 14px; }
-ol { margin: 8px 0 0; padding-left: 28px; font-size: 14px; max-height: 260px; overflow: auto; }
+details { margin-top: 18px; }
+summary { cursor: pointer; font-size: 15px; font-weight: 600; }
+ol { margin: 8px 0 0; padding-left: 28px; font-size: 15px; max-height: 260px; overflow: auto; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-height: 260px; overflow: auto; margin: 8px 0 0; }
-progress { width: 100%; height: 12px; accent-color: var(--accent); margin: 12px 0 4px; }
+progress { width: 100%; height: 14px; margin: 12px 0 4px; }
 audio { width: 100%; margin-top: 12px; }
-.text { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--accent); padding-left: 14px; margin-top: 12px; max-height: 420px; overflow: auto; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; font: 18px/1.6 var(--serif); margin-top: 14px; max-height: 420px; overflow: auto; }
 .file { overflow-wrap: anywhere; font-weight: 600; }
-.actions { margin-top: 20px; }
-input[type=range] { width: 100%; min-height: 42px; accent-color: var(--accent); }
+.actions { margin-top: 22px; }
+input[type=range] { width: 100%; min-height: 46px; }
 @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .actions button { width: 100%; } }
 </style>
 </head>
 <body>
 <main>
+<header>AI Book Translator &amp; Audiobooks</header>
 <div class="tabs" role="tablist">
   <button role="tab" id="tab-translate" data-kind="translate">Translate a book</button>
   <button role="tab" id="tab-audiobook" data-kind="audiobook">Make an audiobook</button>
@@ -73,7 +61,7 @@ input[type=range] { width: 100%; min-height: 42px; accent-color: var(--accent); 
 <h1 id="heading"></h1>
 <p class="soft" id="intro"></p>
 
-<section aria-labelledby="h-book">
+<section class="card raised" aria-labelledby="h-book">
   <h2 id="h-book">Book</h2>
   <label class="drop" id="drop">
     <input type="file" id="file">
@@ -88,7 +76,7 @@ input[type=range] { width: 100%; min-height: 42px; accent-color: var(--accent); 
 </section>
 
 <form id="form" hidden>
-<section aria-labelledby="h-details">
+<section class="card raised" aria-labelledby="h-details">
   <h2 id="h-details">Details</h2>
   <div class="grid">
     <label><span id="title-label">Title</span><input name="title" autocomplete="off"></label>
@@ -112,13 +100,18 @@ input[type=range] { width: 100%; min-height: 42px; accent-color: var(--accent); 
   </div>
   <details id="chapters-box"><summary id="chapters-summary"></summary><ol id="chapters"></ol><p class="soft" id="skipped"></p></details>
   <div class="row actions">
-    <button class="main" id="go"></button>
+    <button class="red" id="go"></button>
     <button type="button" id="sample">Try a sample first</button>
   </div>
 </section>
 </form>
 
-<section id="job" aria-labelledby="job-title" hidden>
+<section class="card raised" id="shelf" aria-labelledby="h-shelf" hidden>
+  <h2 id="h-shelf">Read side by side</h2>
+  <div class="row" id="readable"></div>
+</section>
+
+<section class="card raised" id="job" aria-labelledby="job-title" hidden>
   <h2 id="job-title"></h2>
   <div id="running">
     <progress id="bar"></progress>
@@ -212,7 +205,12 @@ function listBooks() {
   $('book').replaceChildren(el('option', { value: '', textContent: 'Choose…' }),
     ...state.books.map(name => el('option', { value: name, textContent: name })));
   $('book').value = book?.book ?? '';
+  $('shelf').hidden = !state.readable.length;
+  $('readable').replaceChildren(...state.readable.map(b => readButton(b.file, b.name)));
 }
+
+const readButton = (file, text) => el('button', { type: 'button', textContent: text,
+  onclick: () => { location.href = '/reader?book=' + encodeURIComponent(file); } });
 
 async function open(name) {
   const mine = ++loading;
@@ -272,7 +270,7 @@ function drawJob() {
   if (job.state === 'stopped') result.append(el('p', { textContent: 'Stopped. What is done so far is kept.' }));
   if (job.state === 'interrupted') result.append(el('p', { textContent: 'This was interrupted before it was finished. What was done is kept.' }));
   if (['failed', 'stopped', 'interrupted'].includes(job.state)) result.append(el('div', { className: 'row actions' },
-    el('button', { type: 'button', className: 'main', textContent: 'Carry on', onclick: () => start(false, true) }),
+    el('button', { type: 'button', className: 'red', textContent: 'Carry on', onclick: () => start(false, true) }),
     el('button', { type: 'button', textContent: 'Forget it', onclick: async () => { job = await call('/api/forget', {}); follow(); } })));
   if (job.state !== 'done') return;
   const address = '/files/' + encodeURIComponent(job.output);
@@ -287,8 +285,9 @@ function drawJob() {
   if (!job.sample) buttons.append(el('button', { type: 'button', textContent: 'Download',
     onclick: () => { location.href = address + '?download'; } }));
   if (job.kind === 'translate' && !job.sample && job.output.endsWith('-en.epub')) buttons.prepend(el('button', {
-    type: 'button', className: 'main', textContent: 'Make the audiobook',
+    type: 'button', className: 'red', textContent: 'Make the audiobook',
     onclick: async () => { choose('audiobook'); await open(job.output); scrollTo({ top: 0, behavior: 'smooth' }); } }));
+  if (job.read && !job.sample) buttons.append(readButton(job.read, job.kind === 'translate' ? 'Read side by side' : 'Read along'));
   if (buttons.children.length) result.append(buttons);
 }
 
@@ -298,7 +297,8 @@ async function follow() {
   const busy = job?.state === 'running';
   $('go').disabled = $('sample').disabled = busy || (kind === 'translate' && book?.english === true && form.to.value === 'English');
   if (!busy) {
-    state.books = (await call('/api/state')).books;
+    const now = await call('/api/state');
+    [state.books, state.readable] = [now.books, now.readable];
     return listBooks();
   }
   timer = setTimeout(async () => {

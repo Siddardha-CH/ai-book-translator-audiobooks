@@ -21,6 +21,7 @@ used and extended through one: open the folder in your agent and say what you wa
 
 **Contents:** [Quick start](#quick-start) · [Is it for you?](#is-it-for-you) ·
 [Setup](#setup) · [Translating](#translating) · [Making an audiobook](#making-an-audiobook) ·
+[Reading side by side](#reading-both-side-by-side) ·
 [What to expect](#what-to-expect) · [How it works](#how-it-works) ·
 [AI first](#ai-first) ·
 [Sources and further reading](#sources-and-further-reading) ·
@@ -153,6 +154,28 @@ in its own language, so nothing goes missing.
 - `--markdown book.md` writes the text out. Fix it by hand, then narrate `book.md`.
 - `-o book.mp3` gives an MP3 instead (also `.flac`, `.wav`).
 
+## Reading both side by side
+
+![An open book: Japanese on the left page, English on the right, one sentence lit in both](docs/reader.jpg)
+
+The original is on one page and the translation on the other, sentence by sentence. With
+an audiobook, the sentence being read lights up in both and the pages turn by themselves.
+Without one, swipe, use the arrow keys, or press the arrows.
+
+- **On your computer:** start either script without a book. Its page lists your books under
+  "Read side by side".
+- **On the [website](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/):**
+  choose the two files yourself, on a phone too. They stay on your device: nothing is uploaded.
+
+Both scripts write what it needs beside the book: `book-en.reader.json`, with both
+languages and the time of every sentence. For a book made with an earlier version, run
+`translate.py` again: it only takes a moment, as finished passages are kept. Then make the
+audiobook again if you want the voice.
+
+An English book with an audiobook can be read along too, without an original. Which
+sentence belongs to which is worked out from their lengths, and when it is spoken from the
+pauses, so now and then the light is a sentence off.
+
 ## What to expect
 
 - **Speed.** Narrating on an 8 GB Apple-silicon MacBook ran about 3.3 times faster than
@@ -192,7 +215,7 @@ books/          your books, and what is made from them (never committed)
 kit/            how it works inside; nothing here needs running by hand
 AGENTS.md       instructions for AI coding agents
 docs/           how to extend it
-website/        the project's website, published by GitHub Pages
+website/        the project's website, and the reader (used by the kit too)
 ```
 
 ## AI first

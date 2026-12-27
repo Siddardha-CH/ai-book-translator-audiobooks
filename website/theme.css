@@ -1,0 +1,39 @@
+/* The look of every page of this project: the website, the reader, the kit's own page
+   and the voice list. Colours, type and controls are set here and nowhere else.
+   Yellow ground, white paper with a black edge, black type, red for the one main action. */
+:root {
+  color-scheme: light dark;
+  --yellow: #ffdf1b; --black: #131313; --red: #d6003c;
+  /* The page behind everything, and what is written on it */
+  --ground: light-dark(#ffdf1b, #1c1b15); --ink: light-dark(#131313, #f3f0e2); --muted: light-dark(#3f3a12, #b5b4ac);
+  /* Paper: books, cards, forms */
+  --paper: light-dark(#fff, #282720); --text: light-dark(#1b1b1b, #ece9db); --soft: light-dark(#575757, #b5b4ac);
+  --shade: light-dark(#e4e2d8, #1f1e18); --edge: light-dark(#131313, #57543f); --under: light-dark(#dcbc00, #0f0e0a);
+  --line: light-dark(#d9d9d9, #45433a);
+  /* The sentence being read, and anything else marked */
+  --lit: light-dark(#ffdf1b, #6b5a00); --hot: light-dark(#c50037, #ff7093);
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+  --jp: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 var(--sans); }
+h1, h2 { font-weight: 700; letter-spacing: -.025em; line-height: 1.05; margin: 0; text-wrap: balance; }
+h3 { font-size: 21px; line-height: 1.25; letter-spacing: -.01em; margin: 0; }
+p { margin: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+button, select, .btn {
+  font: 600 16px/1.2 var(--sans); color: inherit; background: none; border: 2px solid currentColor; border-radius: 4px;
+  min-height: 44px; padding: 0 16px; cursor: pointer; text-decoration: none;
+}
+button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+select { background: var(--ground); max-width: 100%; }
+button:disabled { opacity: .35; cursor: default; }
+.solid { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.red { background: var(--red); border-color: var(--red); color: #fff; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+input[type=range], progress, audio { accent-color: var(--red); }
+.card { background: var(--paper); color: var(--text); border: 2px solid var(--edge); border-radius: 6px; }
+.card select { background: var(--paper); }
+.raised { box-shadow: 10px 10px 0 var(--under); }

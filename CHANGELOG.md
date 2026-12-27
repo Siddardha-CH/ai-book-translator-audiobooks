@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A reader with the original and the translation side by side. The sentence being read
+  aloud lights up in both, and pages turn with the voice or by swiping. It opens from the
+  kit's page and works on the website with your own files. Tried in one browser (Chromium),
+  on a chapter of four minutes.
+- One look for every page: the website, the reader, the kit's page and the voice list
+  (`website/theme.css`).
+- Both scripts now also write `BOOK.reader.json`, which the reader needs.
 - Setup works on Linux older than Ubuntu 24.04, such as 22.04: it compiles the translation
   program there. Tried on Ubuntu 22.04 with an NVIDIA RTX 4090 and CUDA 12.4.
 

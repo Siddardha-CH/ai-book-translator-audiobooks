@@ -24,6 +24,7 @@ from .narrate.audio import encode, probe_duration, write_wav
 from .narrate.config import SAMPLE_RATE, parse_voice_blend
 from .narrate.engine import available_voices, get_engine
 from .narrate.models import ensure_models
+from .start import ROOT
 
 FOLDER = Path(__file__).resolve().parent.parent / "voices"
 TEXT = ("The rain had stopped by the time she reached the old house. For a moment, nobody spoke. "
@@ -90,12 +91,13 @@ def page(voices: list[str]) -> str:
                                          "current default" if voice == DEFAULT_VOICE else ""]))
         name = html.escape(voice, quote=True)
         rows.append(
-            f'<div class="voice" data-group="{accent}" data-gender="{gender}">'
+            f'<div class="voice card" data-group="{accent}" data-gender="{gender}">'
             f'<span class="number">{number}</span><div class="name"><b>{name}</b><small>{notes}</small></div>'
             f'<audio controls preload="none" aria-label="{name}" src="data:audio/mpeg;base64,{sound}"></audio>'
             f'<button data-voice="{name}">Copy name</button></div>')
     accents = "".join(f"<option>{a}</option>" for a in dict.fromkeys(describe(v)[0] for v in voices))
-    return PAGE.replace("@ACCENTS@", accents).replace("@TEXT@", html.escape(TEXT)).replace(
+    theme = (ROOT / "website" / "theme.css").read_text(encoding="utf-8")
+    return PAGE.replace("@THEME@", theme).replace("@ACCENTS@", accents).replace("@TEXT@", html.escape(TEXT)).replace(
         "@ROWS@", "\n".join(rows))
 
 
@@ -104,21 +106,22 @@ PAGE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kokoro voices</title>
 <style>
-:root { color-scheme: light dark; }
-body { font: 16px/1.5 system-ui, sans-serif; max-width: 820px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { margin: 0 0 8px; font-size: 26px; }
-h2 { margin: 32px 0 4px; font-size: 18px; }
-small, .number { color: GrayText; }
-.filters { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0; }
-select, button { font: inherit; padding: 6px 10px; }
-.voice { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #8884; }
+@THEME@
+main { max-width: 900px; margin: 0 auto; padding: 28px 26px 64px 16px; }
+h1 { font-size: clamp(34px, 6vw, 48px); margin-bottom: 14px; }
+h2 { font-size: 24px; margin: 34px 0 10px; }
+p { max-width: 64ch; margin-bottom: 10px; }
+small, .number { font-size: 15px; color: var(--muted); }
+.voice small, .voice .number { color: var(--soft); }
+.filters { display: flex; gap: 16px; flex-wrap: wrap; margin: 22px 0; }
+.voice { display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
+.voice + .voice { margin-top: -2px; }
 .number { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
-.name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.name { flex: 1; overflow-wrap: anywhere; }
 .name small { display: block; }
 audio { width: 270px; height: 36px; }
-[hidden] { display: none !important; }
 @media (max-width: 640px) { .voice { flex-wrap: wrap; } audio { order: 1; width: 100%; } }
-</style></head><body>
+</style></head><body><main>
 <h1>Kokoro voices</h1>
 <p>Every voice reads the same English passage. Tell Claude the name or number you want for a book,
 or use <code>--voice NAME</code>.</p>
@@ -130,7 +133,7 @@ so trust your ear for the non-English voices.</small></p>
 <label>Gender <select id="gender"><option value="">All</option><option>Female</option><option>Male</option></select></label>
 </div>
 @ROWS@
-<script>
+</main><script>
 const accent = document.getElementById('accent'), gender = document.getElementById('gender');
 const voices = [...document.querySelectorAll('.voice')];
 function filter() {

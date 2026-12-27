@@ -62,6 +62,8 @@ class Document:
 
     chapters: list[Chapter] = field(default_factory=list)
     title: str | None = None
+    everything: list[Chapter] = field(default_factory=list)
+    """Also the chapters that are not read aloud, where some were left out."""
 
     @property
     def word_count(self) -> int:

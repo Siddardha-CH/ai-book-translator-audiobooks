@@ -31,3 +31,4 @@ CLAUDE.local.md
 *.wav
 # ...except the short clips on the website
 !/website/audio/*.mp3
+!/website/reader/demo/*.m4b

@@ -180,6 +180,71 @@ with tempfile.TemporaryDirectory() as d:
         ok("full disk noticed first", "disk space" in str(e), e)
     pl.shutil.disk_usage = real
 
+# the reader: both languages by sentence, and when each is heard
+from kit import reader
+from kit.narrate.pipeline import times_of
+from kit.narrate.timing import displayed_starts, sentence_starts, sentences
+
+mixed = '"Why now?" he asked. Mr. Smith left… “No.” She ran.\n「行く。」と言った。そう。 यह है। वह था। No end'
+cut = sentences(mixed)
+ok("sentences give the text back", "".join(cut) == mixed and cut[0] == '"Why now?" he asked. ' and "「行く。」と言った。" in cut, cut)
+ok("sentences of nothing", sentences("") == [] and sentences("...") == ["..."])
+two = reader.pair("Ala ma kota. Kot ma Alę. To jest bardzo długie zdanie o niczym szczególnym!",
+                  "Ala has a cat and the cat has Ala. This is a very long sentence about nothing much!")
+ok("two sentences became one", [len(sentences(a)) for a, _ in two] == [2, 1], two)
+for a, b in (("A. B. C. D.", "One."), ("Jeden.", "A. B. C. D. E. F."), ("", "Hi. You."), ("Hej. Ty.", ""), ("x. " * 300, "y. " * 200)):
+    got = reader.pair(a, b)
+    ok(f"no words lost: {a[:9]!r}, {b[:9]!r}", "".join(p[0] for p in got) == a and "".join(p[1] for p in got) == b, got[:4])
+
+rate = SAMPLE_RATE
+hum = lambda s: np.sin(np.arange(int(s * rate)) * 0.05).astype(np.float32) * 0.3
+rest = lambda s: np.zeros(int(s * rate), dtype=np.float32)
+said = ["A short one. ", "This one is a good deal longer, with a rest in it, than the first. ", "The end is here."]
+sound = np.concatenate([hum(0.9), rest(0.4), hum(1.9), rest(0.2), hum(1.0), rest(0.2), hum(1.0), rest(0.4), hum(1.1)])
+got = sentence_starts(sound, said, rate)
+ok("sentences found by their pauses", np.allclose(got, [0, 1.3, 6.0], atol=0.1), got)
+for name, x in {"silence": rest(9), "no pauses": hum(9), "nothing": rest(0), "a click": rest(0.01)}.items():
+    got = sentence_starts(x, said, rate)
+    ok("sentence times in " + name, len(got) == 3 and got == sorted(got) and got[-1] <= x.size / rate, got)
+ok("more said than shown", displayed_starts(["Pay £3. ", "Go."], [("Pay three ", 0.0), ("pounds. ", 1.0), ("Go.", 2.0)]) == [0.0, 2.0])
+
+with tempfile.TemporaryDirectory() as d:
+    d = Path(d)
+    source = [["# Jeden"], ["Ala ma kota. Kot śpi.", "Drugi akapit."], ["# Contents"], ["Spis."], ["# Dwa"], ["- raz\n- dwa"]]
+    result = ["# One", "Ala has a cat. The cat sleeps.\n\nSecond paragraph.", "# Contents", "List.", "# Two", "- one\n- two"]
+    chapters = reader.from_translation(source, result)
+    ok("reader: chapters", [(c["title"], len(c["blocks"])) for c in chapters] == [("One", 3), ("Contents", 2), ("Two", 3)], chapters)
+    merged = reader.from_translation([["Raz dwa trzy cztery.", "Pięć."]], ["One two three four. Five."])
+    ok("reader: merged paragraphs keep the original", "".join(s[0] for s in merged[0]["blocks"][0]["s"]).split() == "Raz dwa trzy cztery. Pięć.".split(), merged)
+    file = reader.save(d / "b-en.reader.json", chapters, "T", None, "en")
+
+    def narrated(text):
+        document, skipped = chapters_of(ebook.Book(text, None, None, None), "T")
+        n = Narrator(Settings(workers=1, work_dir=d / "w", output_format="wav"), engine=E())
+        r = n.render_document(document, d / "o.wav")
+        return r, reader.with_sound(ebook_whole(document), r.spoken, reader.load(file)), skipped
+
+    from kit.narrate.document import Document
+    ebook_whole = lambda document: Document(document.everything)
+    r, sounded, skipped = narrated("\n\n".join(result))
+    times = [s[2] for c in sounded for b in c["blocks"] for s in b["s"] if len(s) > 2]
+    ok("reader: times rise, skipped chapter has none", skipped == ["Contents"] and times == sorted(times) and len(times) == 7
+       and all(len(s) == 2 for b in sounded[1]["blocks"] for s in b["s"]), (times, sounded))
+    ok("reader: originals kept", sounded[0]["blocks"][1]["s"][1][0] == "Kot śpi.", sounded[0])
+    for part in r.parts:
+        times_of(part).unlink()
+    ok("reader: times of parts made before", len([s for b in narrated("\n\n".join(result))[1][0]["blocks"] for s in b["s"] if len(s) == 3]) == 4)
+    _, sounded, _ = narrated("\n\n".join(result).replace("Second paragraph", "Another passage"))
+    ok("reader: corrected text keeps its original", sounded[0]["blocks"][2]["s"][0][:2] == ["Drugi akapit.", "Another passage."], sounded[0])
+    reader.save(file, sounded, "T", None, "en", "b-en.m4b")
+    before = file.read_bytes()
+    plain = [{**c, "blocks": [{**b, "s": [s[:2] for s in b["s"]]} for b in c["blocks"]]} for c in sounded]
+    reader.save(file, plain, "T", None, "en")
+    ok("reader: same translation keeps the times", file.read_bytes() == before)
+    for bad in (b"", b"[]", b'{"reader":1}', b'{"reader":1,"chapters":[{"blocks":[{"s":[[]]}]}]}', b"\xff"):
+        file.write_bytes(bad)
+        ok(f"reader: damaged file {bad[:14]}", reader.load(file) is None)
+
 # odd books: (chapters expected, or None for a refusal)
 _folder = tempfile.TemporaryDirectory()
 D = Path(_folder.name)

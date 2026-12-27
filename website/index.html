@@ -16,23 +16,17 @@
 <meta property="og:image:alt" content="An open book: Japanese on the left page, English on the right">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffdf1b'/%3E%3Cpath d='M16 9C12 6 8 6 4 7v17c4-1 8-1 12 2 4-3 8-3 12-2V7c-4-1-8-1-12 2z' fill='%23fff' stroke='%23131313' stroke-width='2'/%3E%3Cpath d='M16 9v17' stroke='%23d6003c' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="theme.css">
 <style>
-:root{color-scheme:light dark;--yellow:#ffdf1b;--black:#131313;--red:#d6003c;
---bg:light-dark(#fff,#161614);--ink:light-dark(#131313,#f4f3ee);--soft:light-dark(#575757,#b5b4ac);--line:light-dark(#d9d9d9,#3d3d39);--hot:light-dark(#c50037,#ff7093);
---sans:"Helvetica Neue",Helvetica,Arial,sans-serif;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--jp:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Noto Serif JP",serif}
-*{box-sizing:border-box;min-width:0}
+:root{--bg:light-dark(#fff,#161614)}
 html{scroll-behavior:smooth;scroll-padding-top:16px}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip}
+body{background:var(--bg);font-size:17px;line-height:1.55;overflow-x:clip}
 .band{padding:clamp(44px,6vw,88px) max(5vw,16px)}
 .in{max-width:1200px;margin:0 auto}
-h1,h2{font-weight:700;letter-spacing:-.025em;line-height:1.05;margin:0;text-wrap:balance}
 h1{font-size:clamp(36px,5vw,60px)}h2{font-size:clamp(30px,3.8vw,46px);max-width:22ch}
-h3{font-size:21px;line-height:1.25;margin:0;letter-spacing:-.01em}
-p{margin:0;max-width:64ch}a{color:inherit;text-underline-offset:3px}
+p{max-width:64ch}
 .lead{font-size:19px;margin-top:16px}
-button,.btn{font:600 16px/1.2 var(--sans);min-height:46px;padding:12px 20px;border:2px solid currentColor;border-radius:4px;background:none;color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:10px}
-.solid{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+button,.btn{padding:12px 20px}.solid{color:var(--bg)}
 .yellow{background:var(--yellow);color:var(--black);--ink:var(--black);--bg:#fff;--soft:#3f3a12;--line:#bfa400;--hot:#b00031}
 .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;background:#fff;color:#000;padding:10px;z-index:9}
 
@@ -104,7 +98,7 @@ footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="band yellow" id="top"><div class="in">
-<nav aria-label="Main"><b>AI Book Translator & Audiobooks</b><a href="#voices">Voices</a><a href="#help">Help out</a><a href="#start">Get it</a><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks">GitHub</a></nav>
+<nav aria-label="Main"><b>AI Book Translator & Audiobooks</b><a href="reader/">Reader</a><a href="#voices">Voices</a><a href="#help">Help out</a><a href="#start">Get it</a><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks">GitHub</a></nav>
 <div class="head"><h1>Read the book nobody translated</h1>
 <p class="lead">Give it an ebook in any of 102 languages. It comes back in English, and then as an audiobook. It is free, open source, and runs on your own computer.</p></div>
 
@@ -112,6 +106,7 @@ footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 
 
 <div class="player"><button id="play" type="button">Read it to me</button>
 <div class="voices" id="picks"></div></div>
+<p style="margin-top:26px"><a class="btn solid" href="reader/">Open the full reader</a></p>
 <p class="fine">Both the English and the voices were made on a laptop with 8 GB of memory, using the smallest of the four translation models. Every voice here is synthetic. Kokoro is built in. Phonon is on trial: we like it, and it still has to be added.</p>
 </div></header>
 
@@ -120,9 +115,10 @@ footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 
 <div><h2>Two jobs, one simple page</h2>
 <dl><div><dt>Translate a book</dt><dd>EPUB, Kindle, Word, PDF, HTML or text goes in. An English EPUB comes out.</dd></div>
 <div><dt>Make an audiobook</dt><dd>Choose from 54 voices. You get one file with chapters and a cover.</dd></div>
+<div><dt>Read both side by side</dt><dd>The original on one page, the English on the other. The sentence being read lights up. <a href="reader/">Try the reader</a>, or open your own book in it.</dd></div>
 <div><dt>Stop whenever you like</dt><dd>Close it or lose power, and it carries on from where it was.</dd></div>
 <div><dt>Keep your books to yourself</dt><dd>The kit never uploads them. There is no account and no fee per book.</dd></div></dl></div>
-<img class="shot" src="page.jpg" width="1211" height="908" loading="lazy" alt="The kit’s page: choose a book, then set its title, author, language and format">
+<img class="shot" src="page.jpg" width="1000" height="1150" loading="lazy" alt="The kit’s page: choose a book, then set its title, author, language and format">
 </div></section>
 
 <section class="band yellow" id="blind"><div class="in">

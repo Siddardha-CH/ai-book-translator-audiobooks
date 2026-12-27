@@ -34,6 +34,7 @@ from .engine import KokoroEngine, SpeechEngine, get_engine
 from .errors import EmptyDocumentError, NarrateError
 from .lexicon import Lexicon, build_lexicon
 from .speech_text import speakable
+from .timing import sentence_starts, sentences
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +73,8 @@ class RenderResult:
     """The part files the book was joined from; the caller may delete them."""
     lost: tuple[str, ...] = ()
     """Text the voice model could not speak."""
+    spoken: tuple[tuple[Block, list[tuple[str, float]]], ...] = ()
+    """Each block that was read, with its sentences as spoken and when they begin."""
 
     @property
     def realtime_factor(self) -> float:
@@ -95,6 +98,8 @@ class _PreparedChapter:
     title: str
     # (text, pause_after_seconds)
     items: list[tuple[str, float]] = field(default_factory=list)
+    # The block each item came from. Kept apart: items decide the names of the parts.
+    sources: list[Block] = field(default_factory=list)
 
     @property
     def is_empty(self) -> bool:
@@ -138,6 +143,7 @@ def prepare_chapter(
         for i, chunk in enumerate(chunks):
             last = i == len(chunks) - 1
             prepared.items.append((chunk, gap if last else settings.pauses.sentence))
+            prepared.sources.append(block)
     return prepared
 
 
@@ -197,14 +203,36 @@ def _render_part(part: _Part, engine: SpeechEngine, settings: Settings) -> tuple
     """Synthesise one part into its file. Returns its length and what was lost."""
     timeline = Timeline(sample_rate=engine.sample_rate)
     lost: list[str] = []
+    starts: list[list[float]] = []
     for text, gap in part.items:
         samples = _speak(text, engine, settings, lost)
+        starts.append([timeline.duration + s
+                       for s in sentence_starts(samples, sentences(text), engine.sample_rate)])
         timeline.add_audio(samples)
         timeline.add_silence(gap)
     if len(lost) > 3 and len(lost) >= len(part.items):
         raise NarrateError("the voice model fails on everything; is there enough memory?")
+    times_of(part.path).write_text(json.dumps(starts), encoding="utf-8")
     write_wav(part.path, timeline.to_array(), engine.sample_rate)
     return timeline.duration, lost
+
+
+def times_of(part: Path) -> Path:
+    """Where the start of each sentence in a part is kept."""
+    return part.with_suffix(".json")
+
+
+def _part_times(part: _Part, samples: np.ndarray) -> list[list[float]]:
+    try:
+        starts = json.loads(times_of(part.path).read_text(encoding="utf-8"))
+        if [len(s) for s in starts] == [len(sentences(text)) for text, _ in part.items]:
+            return starts
+    except (OSError, ValueError, TypeError):
+        pass
+    # A part made by an earlier version, or damaged notes.
+    every = [sentences(text) for text, _ in part.items]
+    flat = iter(sentence_starts(samples, [s for some in every for s in some], SAMPLE_RATE))
+    return [[next(flat) for _ in some] for some in every]
 
 
 # --- worker-process plumbing -------------------------------------------------
@@ -363,6 +391,7 @@ class Narrator:
             peak_dbfs=result[3],
             parts=tuple(dict.fromkeys(part.path for part in parts)),
             lost=tuple(lost),
+            spoken=tuple(result[4]),
         )
 
     # --- internals -----------------------------------------------------------
@@ -434,13 +463,15 @@ class Narrator:
         output: Path,
         document: Document,
         folder: Path,
-    ) -> tuple[Path, float, list[ChapterMark], float]:
+    ) -> tuple[Path, float, list[ChapterMark], float, list[tuple[Block, list[tuple[str, float]]]]]:
         # Streamed part by part: ten hours held in memory is over 3 GB.
         # RF64 is WAV without the 4 GB ceiling.
         settings = self.settings
         joined = folder / f"joined-{os.getpid()}.tmp"
         chapters: list[ChapterMark] = []
         written, loudest, start = 0, 0.0, 0
+        sources = iter([block for chapter in prepared for block in chapter.sources])
+        spoken: list[tuple[Block, list[tuple[str, float]]]] = []
         gap = np.zeros(int(settings.pauses.chapter * SAMPLE_RATE), dtype=np.float32)
         try:
             with sf.SoundFile(
@@ -452,6 +483,12 @@ class Narrator:
                         written += gap.size
                         start = written
                     samples, _ = read_wav(part.path)
+                    for (text, _), starts in zip(part.items, _part_times(part, samples)):
+                        block = next(sources)
+                        if not spoken or spoken[-1][0] is not block:
+                            spoken.append((block, []))
+                        spoken[-1][1].extend(
+                            (s, written / SAMPLE_RATE + t) for s, t in zip(sentences(text), starts))
                     out.write(samples)
                     written += samples.size
                     if samples.size:
@@ -477,7 +514,7 @@ class Narrator:
             )
         finally:
             joined.unlink(missing_ok=True)
-        return output, duration, chapters, peak
+        return output, duration, chapters, peak, spoken
 
 
 class _work_directory:

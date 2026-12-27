@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Side-by-side reader</title>
+<meta name="description" content="Read a book in two languages side by side, with the sentence being read aloud lit up in both. Your files stay on your device.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffdf1b'/%3E%3Cpath d='M16 9C12 6 8 6 4 7v17c4-1 8-1 12 2 4-3 8-3 12-2V7c-4-1-8-1-12 2z' fill='%23fff' stroke='%23131313' stroke-width='2'/%3E%3Cpath d='M16 9v17' stroke='%23d6003c' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../theme.css">
+<style>
+:root{--size:20px}
+html,body{height:100%}
+body{line-height:1.45;overflow:hidden;overscroll-behavior:none}
+button,select,.btn{padding:0 14px}
+
+#open{height:100%;overflow:auto;padding:clamp(20px,5vw,64px) max(5vw,16px)}
+#open>div{max-width:1000px;margin:auto}
+h1{font-size:clamp(34px,5vw,56px);margin:28px 0 14px;max-width:16ch}
+#open p{font-size:18px;max-width:62ch;margin:0 0 14px}
+#drop{display:block;padding:clamp(24px,5vw,52px);margin:28px 0 18px;cursor:pointer;font-size:18px;position:relative}
+#drop b{font-size:24px;display:block;margin-bottom:6px;letter-spacing:-.01em}#drop.over{background:var(--lit)}
+#drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}#drop:focus-within{outline:3px solid var(--red);outline-offset:3px}
+#say{font-weight:600}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+ol{padding-left:22px;max-width:62ch}li{margin:6px 0}
+
+#app{height:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:10px max(3vw,12px) max(12px,env(safe-area-inset-bottom));gap:12px;max-width:1500px;margin:auto}
+header{display:flex;gap:10px;align-items:center}
+#title{font-weight:700;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+#chapter{max-width:min(34vw,320px)}
+#spread{display:grid;grid-template-columns:1fr 1fr;position:relative;perspective:2400px;touch-action:pan-y;margin:0 12px 14px 0;border-radius:5px;background:var(--paper);box-shadow:0 0 0 1px var(--edge),5px 5px 0 var(--paper),5px 5px 0 1px var(--edge),10px 10px 0 var(--paper),10px 10px 0 1px var(--edge),22px 22px 0 var(--under)}
+.page{background:linear-gradient(90deg,var(--paper) 80%,var(--shade));color:var(--text);padding:clamp(18px,3.2vw,48px);overflow:hidden;height:100%;border-radius:5px 0 0 5px}
+.page.r{background:linear-gradient(270deg,var(--paper) 80%,var(--shade));border-radius:0 5px 5px 0}
+.text{height:100%;overflow:hidden;font:var(--size)/1.6 var(--serif)}
+.text.tall{overflow:auto}
+.text p,.text h2{margin:0;text-indent:1.4em;overflow-wrap:anywhere}.text p.go,.text h2+p,.text .quote,.text .list_item{text-indent:0}
+.text h2{font-size:1.35em;line-height:1.25;text-indent:0;margin:0 0 .8em}.text p+h2{margin-top:1.2em}
+.text .quote{margin:.6em 1.4em}.text .list_item{margin:.3em 0 .3em 1.2em}
+.text.vert{writing-mode:vertical-rl;font-family:var(--jp);line-height:1.9;margin-left:auto}
+.text.vert h2{margin:0 0 0 .8em}.text.vert p{text-indent:1em}.text.vert p.go{text-indent:0}
+.text span{cursor:pointer;border-radius:2px}
+.text .on{background:var(--lit);box-shadow:0 0 0 3px var(--lit)}
+.ribbon{position:absolute;left:calc(50% - 9px);top:-1px;width:18px;height:calc(100% + 34px);background:linear-gradient(90deg,#a8002f,#d6003c 45%);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 12px),0 100%);z-index:4;pointer-events:none}
+.leaf,.cover{position:absolute;top:0;width:50%;height:100%;pointer-events:none}
+.leaf{transform-style:preserve-3d;z-index:3;transition:transform .5s cubic-bezier(.4,.1,.3,1)}
+.leaf>.page{position:absolute;inset:0;backface-visibility:hidden}.leaf>.page+.page{transform:rotateY(180deg)}.cover{z-index:2}
+footer{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+#play{min-width:112px}#seek{flex:1 1 140px;accent-color:var(--red);min-height:44px;margin:0}
+#clock{font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap}#where{margin-left:auto;font-size:15px;white-space:nowrap}
+.sound{display:flex;gap:10px 14px;align-items:center;flex:1 1 420px;flex-wrap:wrap}
+.arrow{font-size:22px;padding:0 16px}#note{flex-basis:100%;font-size:15px;margin:0}
+.size{padding:0 12px}
+.one .ribbon.solo{display:none}
+
+@media(max-width:720px){#app{gap:8px;padding-inline:12px}
+header{flex-wrap:wrap;gap:8px}#title{display:none}#mode{margin-left:auto}#chapter{flex:1 0 100%;order:1;max-width:none}
+#spread{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.one #spread{grid-template-rows:minmax(0,1fr)}
+.page,.page.r{background:var(--paper);padding:16px 18px;border-radius:5px}.page.l{border-bottom:1px solid var(--edge)}.one .page.l{border:0}
+.ribbon{display:none}.sound{display:contents}#speed{order:1}#where{order:1;margin:0 auto;white-space:normal;text-align:center;flex:1}footer>.row{order:1}#note{order:2}
+#seek{flex-basis:90px}footer{gap:8px}button,select{padding:0 11px}}
+@keyframes from-right{from{transform:translateX(40px);opacity:.2}}@keyframes from-left{from{transform:translateX(-40px);opacity:.2}}
+.next .text{animation:from-right .2s}.back .text{animation:from-left .2s}
+@media(prefers-reduced-motion:reduce){.next .text,.back .text{animation:none}}
+</style>
+</head>
+<body>
+<main id="open"><div>
+<a href="../" id="home">AI Book Translator & Audiobooks</a>
+<h1>Read it in both languages</h1>
+<p>The original on one page, the translation on the other. With an audiobook, each sentence lights up as it is read. Without one, turn the pages yourself.</p>
+<label id="drop" class="card raised"><b>Choose your book’s files</b>The file ending in <code>.reader.json</code>, and the audiobook if you made one. Pick both together, or drop them here.<input type="file" id="files" multiple accept=".json,application/json,audio/*,.m4b,.m4a,.mp3"></label>
+<p id="say" role="status"></p>
+<div class="row" id="try"><button type="button" id="demo">Try it with a chapter of Kokoro</button><span>Japanese and English, with sound. Translated by the smallest model and not corrected, so expect mistakes.</span></div>
+<div id="how"><h2 style="margin:36px 0 6px;font-size:22px">Where the files come from</h2>
+<ol><li>Translate a book with <a href="../#start">the free kit</a>. Beside the new book it leaves a file ending in <code>.reader.json</code>.</li><li>If you like, make the audiobook too. That adds the time of every sentence.</li><li>Open them here, or in the kit itself.</li></ol>
+<p>Nothing is uploaded. The files are read by your browser and stay on your device.</p></div>
+</div></main>
+
+<div id="app" hidden>
+<header><button type="button" id="close" aria-label="Close this book">Close</button><div id="title"></div>
+<select id="chapter" aria-label="Chapter"></select>
+<select id="mode" aria-label="What to show"><option value="both">Both</option><option value="t">Translation</option><option value="o">Original</option></select>
+<button type="button" class="size" id="less" aria-label="Smaller text">A−</button><button type="button" class="size" id="more" aria-label="Larger text">A+</button></header>
+<div id="spread" aria-live="off"><div class="page l"><div class="text"></div></div><div class="page r"><div class="text"></div></div><i class="ribbon"></i></div>
+<footer>
+<div class="sound" id="sound"><button type="button" class="red" id="play">Read it to me</button><input type="range" id="seek" min="0" max="1" step="1" value="0" aria-label="Place in the audiobook"><span id="clock"></span>
+<select id="speed" aria-label="Speed"><option>0.8</option><option selected value="1">1×</option><option>1.15</option><option>1.3</option><option>1.5</option><option>1.75</option><option>2</option></select>
+<button type="button" id="follow" hidden>Back to the voice</button></div>
+<label class="btn" id="add" style="position:relative">Add the sound<input type="file" id="addfile" accept="audio/*,.m4b,.m4a,.mp3" style="position:absolute;inset:0;opacity:0;width:100%"></label>
+<span id="where"></span><div class="row" style="flex-wrap:nowrap"><button type="button" class="arrow" id="prev" aria-label="Previous page">‹</button><button type="button" class="arrow" id="next" aria-label="Next page">›</button></div>
+<p id="note" role="status" hidden></p>
+</footer></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app'),spread=$('#spread'),pages=[...spread.querySelectorAll(':scope>.page')],texts=pages.map(p=>p.firstElementChild);
+const local=['127.0.0.1','localhost'].includes(location.hostname),calm=matchMedia('(prefers-reduced-motion:reduce)'),narrow=matchMedia('(max-width:720px)');
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const audio=new Audio();audio.preload='metadata';
+let book=null,units=[],sections=[],timed=[],cuts=new Map(),mode='both',size=+store.get('reader-size')||(narrow.matches?18:20),here=0,range=[0,0],lit=-1,following=true,hasSound=false,wake=null,address='';
+
+// --- the book ---------------------------------------------------------------
+// A unit is one sentence: {o, t, at, kind, block, section}. A section is a chapter;
+// headings with nothing under them join the chapter that follows.
+function take(data){
+ if(data?.reader!==1||!Array.isArray(data.chapters))throw Error('This is not a reader file. Its name ends in .reader.json');
+ if(!data.chapters.some(c=>c.blocks?.some(b=>b.s?.length)))throw Error('There is no text in this file');
+ units=[];sections=[];let block=0,fresh=true;
+ for(const c of data.chapters){
+  if(fresh)sections.push({title:'',from:units.length});
+  const now=sections.at(-1);now.title=[now.title,c.title].filter(Boolean).join(' · ');
+  for(const b of c.blocks){block++;for(const [o,t,at] of b.s)units.push({o:String(o??''),t:String(t??''),at:typeof at=='number'?at:null,kind:String(b.k),block,section:sections.length-1})}
+  fresh=c.blocks.some(b=>b.k!='heading');
+ }
+ sections=sections.filter((s,i)=>s.from<(sections[i+1]?.from??units.length));sections.forEach((s,i)=>{s.to=sections[i+1]?.from??units.length;for(let u=s.from;u<s.to;u++)units[u].section=i});
+ timed=units.flatMap((u,i)=>u.at==null?[]:[i]);
+ book=data;const both=units.some(u=>u.o.trim());
+ mode=both?store.get('reader-mode')||'both':'t';$('#mode').hidden=!both;$('#mode').value=mode;
+ const some=units.slice(0,400).map(u=>u.o).join('');book.japanese=/[\u3040-\u30ff]/.test(some);
+ $('#title').textContent=[data.title,data.author].filter(Boolean).join(', ');document.title=data.title||'Reader';
+ $('#chapter').replaceChildren(...sections.map((s,i)=>new Option(s.title||`Part ${i+1}`,i)));$('#chapter').hidden=sections.length<2;
+ $('#open').hidden=true;app.hidden=false;note('');sound('');lit=-1;following=true;cuts.clear();
+ here=Math.min(+store.get(place())||0,units.length-1);show(here);
+}
+const place=()=>`reader:${book.title}|${units.length}`;
+const note=t=>{$('#note').textContent=t;$('#note').hidden=!t};
+
+// --- pages ------------------------------------------------------------------
+const layout=()=>{const one=mode!='both';app.classList.toggle('one',one);pages[1].hidden=one&&narrow.matches;document.documentElement.style.setProperty('--size',size+'px')};
+const wanted=()=>mode=='both'?['o','t']:narrow.matches?[mode]:[mode,mode];
+function fill(el,side,from,to){
+ const vert=side=='o'&&book.japanese&&!narrow.matches;el.className='text'+(vert?' vert':'');el.lang=side=='t'?book.to||'':book.japanese?'ja':'';
+ const out=[];let p=null,last=-1;
+ for(let i=from;i<to;i++){const u=units[i];
+  if(u.block!=last){p=document.createElement(u.kind=='heading'?'h2':'p');p.className=u.kind;p.dir='auto';if(i>0&&units[i-1].block==u.block)p.classList.add('go');out.push(p);last=u.block}
+  if(!u[side])continue;const s=document.createElement('span');s.textContent=u[side];s.dataset.u=i;if(i==lit)s.className='on';p.append(s)}
+ el.replaceChildren(...out.filter(p=>p.childNodes.length));
+}
+const fits=el=>el.scrollHeight<=el.clientHeight+2&&el.scrollWidth<=el.clientWidth+2;
+// Where each page of a section begins. In "both", the two pages always hold the same sentences.
+function pagesOf(n){
+ if(cuts.has(n))return cuts.get(n);
+ const {from,to}=sections[n],starts=[],sides=mode=='both'?['o','t']:[mode];let at=from,guess=12;
+ const ok=k=>sides.every((s,i)=>{fill(texts[i],s,at,at+k);return fits(texts[i])});
+ while(at<to){starts.push(at);const max=to-at;let lo=1,hi=Math.min(guess,max); // lo fits, or is the least there can be.
+  while(hi>lo&&ok(hi)){lo=hi;hi=Math.min(hi*2,max)}
+  while(hi-lo>1){const k=lo+hi>>1;ok(k)?lo=k:hi=k}
+  guess=lo+1;at+=lo}
+ cuts.set(n,starts);return starts;
+}
+function rangeAt(unit){
+ const n=units[unit].section,starts=pagesOf(n),per=wanted().length==2&&mode!='both'?2:1;
+ let i=starts.findLastIndex(s=>s<=unit);i-=i%per;const end=k=>starts[k]??sections[n].to;
+ return{n,i,per,starts,from:starts[i],mid:end(i+1),to:end(i+per)};
+}
+function draw(r){const sides=wanted();
+ if(mode=='both')sides.forEach((s,k)=>fill(texts[k],s,r.from,r.to));
+ else{fill(texts[0],mode,r.from,r.mid);if(sides[1])fill(texts[1],mode,r.mid,r.to)}
+ texts.forEach(t=>t.classList.toggle('tall',!fits(t)))}
+let settle=null;
+function show(unit,way=0){
+ settle?.();layout();const turn=way&&!calm.matches&&!narrow.matches,old=turn&&pages.map(p=>p.cloneNode(true)),r=rangeAt(unit);
+ draw(r);here=r.from;range=[r.from,r.to];store.set(place(),here);
+ $('#chapter').value=r.n;const all=Math.ceil(r.starts.length/r.per);
+ $('#where').textContent=`Page ${Math.floor(r.i/r.per)+1} of ${all}${sections.length>1?' in this chapter':''}, ${Math.round(r.to/units.length*100)}%`;
+ $('#prev').disabled=r.from==0;$('#next').disabled=r.to>=units.length;
+ if(turn)flip(old,way);else if(way&&!calm.matches){app.classList.remove('next','back');void app.offsetWidth;app.classList.add(way>0?'next':'back')}
+ $('#follow').hidden=following||audio.paused;
+}
+function flip(old,way){
+ const f=way>0,leaf=document.createElement('div'),cover=document.createElement('div');leaf.className='leaf';cover.className='cover';
+ leaf.append(old[f?1:0],pages[f?0:1].cloneNode(true));cover.append(old[f?0:1]);
+ leaf.style.cssText=f?'left:50%;transform-origin:0 50%':'left:0;transform-origin:100% 50%';cover.style.left=f?'0':'50%';
+ spread.append(cover,leaf);leaf.getBoundingClientRect();leaf.style.transform=`rotateY(${f?-180:180}deg)`;
+ const timer=setTimeout(()=>settle?.(),520);settle=()=>{clearTimeout(timer);leaf.remove();cover.remove();settle=null};
+}
+function turn(way){const r=range;if(way>0?r[1]>=units.length:r[0]==0)return;if(!audio.paused)following=false;show(way>0?r[1]:r[0]-1,way);if(!audio.paused&&seen(current()))following=true,$('#follow').hidden=true}
+const seen=i=>i>=range[0]&&i<range[1];
+
+// --- the voice --------------------------------------------------------------
+function light(i){
+ if(i==lit)return;lit=i;spread.querySelectorAll('.on').forEach(s=>s.classList.remove('on'));if(i<0)return;
+ let o=i;while(o>0&&!units[o].o&&units[o-1].block==units[i].block)o--; // Its original may stand with the sentence before.
+ for(const [k,s] of [[i,'t'],[o,'o']])texts.forEach((t,n)=>{if(wanted()[n]==s)t.querySelector(`[data-u="${k}"]`)?.classList.add('on')});
+}
+function current(){let lo=0,hi=timed.length-1,t=audio.currentTime+.03,found=-1;while(lo<=hi){const m=lo+hi>>1;if(units[timed[m]].at<=t){found=timed[m];lo=m+1}else hi=m-1}return found}
+const clock=s=>{s=Math.floor(s||0);const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+function step(){
+ const i=current();if(following&&i>=0&&!seen(i))show(i,i>=range[1]?1:-1);light(audio.paused&&!audio.currentTime?-1:i);
+ $('#clock').textContent=`${clock(audio.currentTime)} / ${clock(audio.duration)}`;if(document.activeElement!=$('#seek')||!audio.paused)$('#seek').value=audio.currentTime;
+}
+const tick=()=>{if(!audio.paused){step();requestAnimationFrame(tick)}};
+function playFrom(i){const next=timed.find(u=>u>=i);if(next==null)return note('This part is not read aloud.');note('');audio.currentTime=units[next].at;following=true;$('#follow').hidden=true;start()}
+const start=()=>audio.play().catch(e=>{if(e.name!='AbortError')note('This sound file could not be played.')});
+function sound(src,name){
+ audio.pause();if(address)URL.revokeObjectURL(address);address=src.startsWith('blob:')?src:'';hasSound=!!src&&timed.length>0;
+ if(hasSound)audio.src=src;else audio.removeAttribute('src');
+ $('#sound').hidden=!hasSound;$('#add').hidden=hasSound||!timed.length;
+ if(src&&!timed.length)note('This reader file does not know when each sentence is read. Make the audiobook with the kit, then open the file again.');
+ else if(name&&book.audio&&name!=book.audio)note(`This book expects ${book.audio}. If the lights do not match the voice, choose that one.`);
+}
+$('#play').onclick=()=>{if(!audio.paused)return audio.pause();const i=current();i>=0&&seen(i)&&!audio.ended?(following=true,start()):playFrom(range[0])};
+audio.onplay=async()=>{$('#play').textContent='Pause';requestAnimationFrame(tick);try{wake=await navigator.wakeLock?.request('screen')}catch{}};
+audio.onpause=()=>{$('#play').textContent=audio.currentTime>0&&!audio.ended?'Carry on':'Read it to me';$('#follow').hidden=true;wake?.release();wake=null};
+audio.onloadedmetadata=()=>{$('#seek').max=audio.duration;const i=timed.find(u=>u>=here);if(i!=null&&here>0)audio.currentTime=units[i].at;audio.playbackRate=+$('#speed').value;step()};
+audio.onerror=()=>{if(hasSound){sound('');note(local?'The audiobook is not in the books folder, so there is no sound.':'This sound file could not be opened.')}};
+$('#seek').oninput=e=>{audio.currentTime=+e.target.value;following=true;step()};
+$('#speed').onchange=e=>{audio.playbackRate=audio.defaultPlaybackRate=+e.target.value};
+$('#follow').onclick=()=>{following=true;show(Math.max(0,current()));light(current())};
+
+// --- turning and choosing ---------------------------------------------------
+$('#prev').onclick=()=>turn(-1);$('#next').onclick=()=>turn(1);
+$('#chapter').onchange=e=>{const to=sections[+e.target.value].from;if(!audio.paused)playFrom(to);show(to)};
+$('#mode').onchange=e=>{mode=e.target.value;store.set('reader-mode',mode);cuts.clear();show(here)};
+const resize=d=>{size=Math.max(14,Math.min(34,size+d));store.set('reader-size',size);cuts.clear();show(here)};
+$('#less').onclick=()=>resize(-2);$('#more').onclick=()=>resize(2);
+// Also when the controls below take more or less room.
+let late,was='';const watch=new ResizeObserver(()=>{const now=spread.clientWidth+'x'+spread.clientHeight;if(now==was||!book||app.hidden)return;was=now;clearTimeout(late);late=setTimeout(()=>{cuts.clear();show(lit>=0&&seen(lit)?lit:here)},60)});watch.observe(spread);
+addEventListener('keydown',e=>{if(app.hidden||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|INPUT)$/.test(e.target.tagName))return;
+ if(['ArrowRight','PageDown'].includes(e.key))turn(1);else if(['ArrowLeft','PageUp'].includes(e.key))turn(-1);else if(e.key==' '&&e.target.tagName!='BUTTON'&&hasSound)$('#play').click();else return;e.preventDefault()});
+let down=null,moved=false;
+spread.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];moved=false});
+addEventListener('pointerup',e=>{if(!down)return;const x=e.clientX-down[0],y=e.clientY-down[1];down=null;if(Math.abs(x)>45&&Math.abs(x)>1.5*Math.abs(y)&&(e.pointerType!='mouse'||!String(getSelection()))){moved=true;turn(x<0?1:-1)}});
+addEventListener('pointercancel',()=>down=null);
+let rest=0;spread.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();const now=Date.now();if(now-rest>250&&Math.abs(e.deltaX)>12)turn(e.deltaX>0?1:-1);rest=now},{passive:false});
+spread.addEventListener('click',e=>{const s=e.target.closest('[data-u]');if(!s||moved||String(getSelection()))return;const i=+s.dataset.u;if(hasSound&&units[i].at!=null){playFrom(i)}else{light(lit==i?-1:i)}});
+
+const say=t=>$('#say').textContent=t;
+async function choose(files){
+ files=[...files];const text=files.find(f=>/\.json$/i.test(f.name)),voice=files.find(f=>f.type.startsWith('audio/')||/\.(m4b|m4a|mp3|flac|wav)$/i.test(f.name));
+ try{
+  if(text){let data;try{data=JSON.parse(await text.text())}catch{throw Error('This file is damaged or is not a reader file.')}take(data)}
+  else if(!voice||!book||app.hidden)throw Error(voice?'Choose the file ending in .reader.json as well.':'Choose the file ending in .reader.json. The kit leaves it beside the translated book.');
+  // Some browsers do not know .m4b by name, but play it as MP4.
+  if(voice)sound(URL.createObjectURL(/\.m4b$/i.test(voice.name)?voice.slice(0,voice.size,'audio/mp4'):voice),voice.name);
+  say('');
+ }catch(e){app.hidden?say(e.message):note(e.message)}
+}
+$('#files').onchange=$('#addfile').onchange=e=>{choose(e.target.files);e.target.value=''};
+for(const t of['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();$('#drop').classList.toggle('over',t=='dragover');if(t=='drop')choose(e.dataTransfer.files)});
+$('#close').onclick=()=>{audio.pause();if(local&&new URLSearchParams(location.search).has('book'))return location.href='/';app.hidden=true;$('#open').hidden=false;document.title='Side-by-side reader'};
+
+async function fetched(folder,name){
+ say('Opening the book…');
+ try{const r=await fetch(folder+encodeURIComponent(name));if(!r.ok)throw Error('This book was not found.');take(await r.json());if(book.audio)sound(folder+encodeURIComponent(book.audio));say('')}
+ catch(e){app.hidden=true;$('#open').hidden=false;say(e.message)}
+}
+$('#demo').onclick=()=>fetched('demo/','kokoro-en.reader.json');
+const asked=new URLSearchParams(location.search).get('book');
+if(local&&asked)fetched('/files/',asked);
+}
+</script>
+</body>
+</html>
