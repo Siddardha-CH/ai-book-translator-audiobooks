@@ -2,11 +2,15 @@
 
 [![tests](https://github.com/rohitdavas/ai-book-translator-audiobooks/actions/workflows/tests.yml/badge.svg)](https://github.com/rohitdavas/ai-book-translator-audiobooks/actions/workflows/tests.yml)
 
-Turn an ebook in almost any language into an English ebook, and an English ebook
-into an audiobook. It all runs on your own computer, with open models: no account,
-no fee per book, and the kit never uploads your books.
+**Read and listen to books that were never translated.** Give it an ebook in any of 102
+languages: it comes back in English, and then as an audiobook. It all runs on your own
+computer, with open models: no account, no fee per book, and the kit never uploads your books.
 
-**[Hear the voices on the website](https://rohitdavas.github.io/ai-book-translator-audiobooks/)**, and help choose the next one.
+[![The reader: Japanese on the left page, English on the right, the sentence being read lit in both](docs/reader.jpg)](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/)
+
+**[Try the reader in your browser](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/)** ·
+**[Hear the voices](https://rohitdavas.github.io/ai-book-translator-audiobooks/)** ·
+**[Set it up](#quick-start)**
 
 **This project is AI first.** It was written with an AI coding agent, and is made to be
 used and extended through one: open the folder in your agent and say what you want.
@@ -16,8 +20,6 @@ used and extended through one: open the folder in your agent and say what you wa
 | --- | --- | --- |
 | `translate.py` | an ebook in any of 102 languages | the same book in English, as an EPUB |
 | `audiobook.py` | an ebook in English | an audiobook (`.m4b`) with chapters and cover |
-
-![The page for choosing a book and its details](docs/page.jpg)
 
 **Contents:** [Quick start](#quick-start) · [Is it for you?](#is-it-for-you) ·
 [Setup](#setup) · [Translating](#translating) · [Making an audiobook](#making-an-audiobook) ·
@@ -38,6 +40,8 @@ cd ai-book-translator-audiobooks
 python3 translate.py     # a book in another language -> English
 python3 audiobook.py     # an English book -> audiobook
 ```
+
+![The page for choosing a book and its details](docs/page.jpg)
 
 Each script opens a page in your browser: choose the book, fill in its details, try a
 sample, press the button. The result lands in `books/`. On [Linux](#linux) and
@@ -70,9 +74,9 @@ python3 audiobook.py book-en.epub    # -> book-en.m4b
 - Audiobooks are in English only.
 
 **How far it has been tested.** On an Apple-silicon Mac, with short books: 13 file
-formats, killed and resumed at every stage. **Not yet tested:** the Windows setup and
-the Linux setup on real machines, the 30B model, and a full-length novel from start to
-finish. Reports of any of these, good or bad, are very welcome.
+formats, killed and resumed at every stage. On Ubuntu 22.04 with an NVIDIA card, the setup
+and the smallest model. **Not yet tested:** the Windows setup, the 30B model, and a
+full-length novel from start to finish. Reports of any of these, good or bad, are very welcome.
 
 ## Setup
 
@@ -155,8 +159,6 @@ in its own language, so nothing goes missing.
 - `-o book.mp3` gives an MP3 instead (also `.flac`, `.wav`).
 
 ## Reading both side by side
-
-![An open book: Japanese on the left page, English on the right, one sentence lit in both](docs/reader.jpg)
 
 The original is on one page and the translation on the other, sentence by sentence. With
 an audiobook, the sentence being read lights up in both and the pages turn by themselves.

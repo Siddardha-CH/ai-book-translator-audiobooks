@@ -4,7 +4,7 @@ Thank you for helping.
 
 ## Most useful right now
 
-- Try `setup.bat` on Windows or `setup.sh` on Linux and say how it went.
+- Try `setup.bat` on Windows and say how it went. Linux other than Ubuntu 22.04 helps too.
 - Run a full-length book from start to finish.
 - Try the 30B model.
 - Audition an [open source voice](docs/whiteboards/models.md) on a page of a book and

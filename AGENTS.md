@@ -161,6 +161,7 @@ On the Mac: a two-chapter Polish book in all 13 formats (`.azw3`, old and new
 audiobook through the page; `kill -9` of the translator, its model, the narrator, a
 worker and the page's server, each followed by a resume; a dropped terminal; cut-off
 downloads; Japanese HTML; Arabic, German and Word
-output; two workers; damaged files. Never run: `setup.bat` on Windows,
-`to_linux.sh` against a real Linux machine, a whole novel, the 30B model. Be more
+output; two workers; damaged files. On Ubuntu 22.04 with an RTX 4090: `setup.sh` from
+scratch and the 1.8B model. Never run: `setup.bat` on Windows,
+`to_linux.sh` over SSH, a whole novel, the 30B model. Be more
 careful with steps 1 and 2 on a new book.
