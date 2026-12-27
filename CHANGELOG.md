@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The narrator says the titles Lt., Sgt., Capt., Col., Gen., Rev., Mme., Mlle. and Messrs. in full.
 - A reader with the original and the translation side by side. The sentence being read
   aloud lights up in both, and pages turn with the voice or by swiping. It opens from the
   kit's page and works on the website with your own files. Tried in one browser (Chromium),
